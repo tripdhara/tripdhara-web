@@ -16,6 +16,7 @@ export default async function AdminDashboard() {
 
     let rawStats = null;
     let rawPackages = null;
+    let authFailed = false;
 
     // 1. Fetch initial data via adminApi client
     try {
@@ -28,7 +29,15 @@ export default async function AdminDashboard() {
         rawStats = statsRes?.data?.stats ?? statsRes?.data ?? statsRes;
         rawPackages = packagesRes?.data?.packages ?? packagesRes?.data ?? packagesRes;
     } catch (error) {
-        console.error('error', error);
+        if (error?.status === 401 || error?.status === 403) {
+            authFailed = true;
+        } else {
+            console.error('error', error);
+        }
+    }
+
+    if (authFailed) {
+        redirect('/login?expired=1');
     }
 
     // // 3. Serialize to safely pass to Client Component (App Router requirement for Date/ObjectId)

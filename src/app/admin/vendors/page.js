@@ -1,8 +1,8 @@
 import VendorsClientWrapper from './VendorsClientWrapper.js';
 
 export const metadata = {
-    title: 'Vendor Network | Tripdhara Admin',
-    description: 'Manage supply chain nodes and vendor clearances.'
+    title: 'Vendors | Tripdhara Admin',
+    description: 'Manage registered travel partners, KYC approvals, and vendor profiles.'
 };
 
 export default function VendorsPage() {

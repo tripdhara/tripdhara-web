@@ -30,6 +30,7 @@ export default function ReviewsTab({ vendor, id, activeTab, setActiveTab, onRefr
     const [statusFilter, setStatusFilter] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [modulatingId, setModulatingId] = useState(null);
+    const [deleteReviewId, setDeleteReviewId] = useState(null);
     const [refreshKey, setRefreshKey] = useState(0);
 
     const vendorProfileId = vendor?.vendorProfile?._id || vendor?._id || id;
@@ -139,13 +140,15 @@ export default function ReviewsTab({ vendor, id, activeTab, setActiveTab, onRefr
     };
 
     // Delete review
-    const handleDeleteReview = async (reviewId) => {
-        if (!confirm('Are you sure you want to permanently delete this review? This action cannot be reversed.')) return;
-        setModulatingId(reviewId);
+    const handleDeleteReview = async () => {
+        if (!deleteReviewId) return;
+        const targetId = deleteReviewId;
+        setDeleteReviewId(null);
+        setModulatingId(targetId);
         try {
-            await api.admin.reviews.reject(reviewId);
+            await api.admin.reviews.reject(targetId);
             toast('Review deleted permanently', 'success');
-            setReviews(prev => prev.filter(r => r._id !== reviewId));
+            setReviews(prev => prev.filter(r => r._id !== targetId));
         } catch (err) {
             toast(err?.message || 'Failed to delete review', 'error');
         } finally {
@@ -360,7 +363,8 @@ export default function ReviewsTab({ vendor, id, activeTab, setActiveTab, onRefr
 
                                             {/* Delete Action */}
                                             <button
-                                                onClick={() => handleDeleteReview(r._id)}
+                                                type="button"
+                                                onClick={() => setDeleteReviewId(r._id)}
                                                 disabled={modulatingId === r._id}
                                                 className="p-1.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500/20 transition-all cursor-pointer"
                                                 title="Permanently Delete Review"
@@ -380,7 +384,7 @@ export default function ReviewsTab({ vendor, id, activeTab, setActiveTab, onRefr
 
                                     {/* Review Comment */}
                                     <p className="text-xs font-mono text-slate-300 leading-relaxed bg-black/30 p-3.5 rounded-xl border border-white/5">
-                                        "{r.comment || 'No comment provided by reviewer.'}"
+                                        &ldquo;{r.comment || 'No comment provided by reviewer.'}&rdquo;
                                     </p>
 
                                     {/* Vendor Reply (if any) */}
@@ -397,6 +401,39 @@ export default function ReviewsTab({ vendor, id, activeTab, setActiveTab, onRefr
                                 </div>
                             );
                         })}
+                    </div>
+                )}
+
+                {deleteReviewId && (
+                    <div
+                        className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150"
+                        onClick={() => setDeleteReviewId(null)}
+                    >
+                        <div
+                            className="bg-[#111116] border border-white/10 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <h3 className="text-base font-bold text-white">Delete Review</h3>
+                            <p className="text-sm text-slate-300">
+                                Are you sure you want to permanently delete this review? This action cannot be reversed.
+                            </p>
+                            <div className="flex justify-end gap-3 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setDeleteReviewId(null)}
+                                    className="px-4 py-2 bg-white/5 hover:bg-white/10 text-slate-300 rounded-lg text-xs font-mono cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleDeleteReview}
+                                    className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-mono font-bold cursor-pointer"
+                                >
+                                    Delete Permanently
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 )}
             </main>

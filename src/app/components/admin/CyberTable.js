@@ -42,6 +42,15 @@ export default function CyberTable({
     const pickerId = `col-picker-${rawPickerId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
     const anchorName = `--anchor-${pickerId}`;
 
+    // Reset selection when table dataset changes so bulk actions never target stale indices
+    const [prevData, setPrevData] = useState(data);
+    if (data !== prevData) {
+        setPrevData(data);
+        if (selectedRows.size > 0) {
+            setSelectedRows(new Set());
+        }
+    }
+
     // Reset internal page when search query changes
     const [prevSearchQuery, setPrevSearchQuery] = useState(searchQuery);
     if (searchQuery !== prevSearchQuery) {
@@ -177,14 +186,16 @@ export default function CyberTable({
             }).join(',');
         });
 
-        const csvContent = "data:text/csv;charset=utf-8," + [headers, ...rows].join("\n");
-        const encodedUri = encodeURI(csvContent);
+        const csvContent = [headers, ...rows].join("\n");
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
-        link.setAttribute("href", encodedUri);
+        link.setAttribute("href", url);
         link.setAttribute("download", `${exportFilename}_${new Date().toISOString().slice(0, 10)}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        URL.revokeObjectURL(url);
     };
 
     const activeCols = columns.filter((_, i) => !hiddenColIndices.has(i));
@@ -358,16 +369,20 @@ export default function CyberTable({
                                         </React.Fragment>
                                     );
                                 })
-                            ) : (
-                                <tr>
-                                    <td colSpan={(selectable ? 1 : 0) + (expandable && renderExpandableRow ? 1 : 0) + activeCols.length} className="p-12 text-center text-slate-500">
-                                        <div className="flex flex-col items-center justify-center gap-3">
-                                            <Search className="w-8 h-8 opacity-20" />
-                                            <span className="font-mono text-sm tracking-widest uppercase">{emptyText}</span>
-                                        </div>
-                                    </td>
-                                </tr>
-                            )}
+                                ) : loading ? (
+                                    <tr>
+                                        <td colSpan={(selectable ? 1 : 0) + (expandable && renderExpandableRow ? 1 : 0) + activeCols.length} className="h-56" />
+                                    </tr>
+                                ) : (
+                                    <tr>
+                                        <td colSpan={(selectable ? 1 : 0) + (expandable && renderExpandableRow ? 1 : 0) + activeCols.length} className="p-12 text-center text-slate-500">
+                                            <div className="flex flex-col items-center justify-center gap-3">
+                                                <Search className="w-8 h-8 opacity-20" />
+                                                <span className="font-mono text-sm tracking-widest uppercase">{emptyText}</span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                )}
                         </tbody>
                     </table>
                 </div>

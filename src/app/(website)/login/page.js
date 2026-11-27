@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, Suspense } from 'react';
-import { setToken, getToken, getRole } from '@/app/utils/authUtils.js';
+import { setToken, getToken, getRole, removeToken } from '@/app/utils/authUtils.js';
 import api from '@/core/Api/index.js';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Shield, Lock, Mail, ArrowRight, Loader2, Cpu, Zap, Ghost, Eye, EyeOff } from 'lucide-react';
@@ -11,6 +11,7 @@ function LoginForm() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const redirectParam = searchParams.get('redirect');
+    const isExpired = searchParams.get('expired') === '1';
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -21,15 +22,37 @@ function LoginForm() {
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
 
-    // Auto-redirect if already logged in as Admin
+    // Auto-redirect only after verifying session (prevents redirect loops on stale cookies)
     useEffect(() => {
+        if (isExpired) {
+            removeToken();
+            return;
+        }
+
         const token = getToken();
         const role = getRole();
-        if (token && role === 'admin') {
-            const target = redirectParam?.startsWith('/admin') ? redirectParam : '/admin';
-            router.replace(target);
-        }
-    }, [router, redirectParam]);
+        if (!token || role !== 'admin') return;
+
+        let active = true;
+        api.auth.verify()
+            .then((res) => {
+                if (!active) return;
+                const verifiedRole = res?.data?.role || role;
+                if (verifiedRole === 'admin') {
+                    const target = redirectParam?.startsWith('/admin') ? redirectParam : '/admin';
+                    router.replace(target);
+                } else {
+                    removeToken();
+                }
+            })
+            .catch(() => {
+                if (active) removeToken();
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [router, redirectParam, isExpired]);
 
     const handleLogin = async (e) => {
         e.preventDefault();

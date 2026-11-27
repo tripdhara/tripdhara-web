@@ -1,9 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { 
-    BookOpen, Calendar, ArrowRight, Tag, Compass, Sparkles, 
-    Clock, ShieldCheck, Mountain, Search, ChevronRight 
-} from 'lucide-react';
+import { ArrowRight, BookOpen, Calendar, Clock, Compass } from 'lucide-react';
 import dbConnect from '@/core/Config/db.js';
 import { getBlogsBy } from '@/core/Helpers/queryHelpers.js';
 import createMetadata from '@/core/Helpers/metadata.js';
@@ -22,20 +19,52 @@ export const metadata = createMetadata({
     ]
 });
 
-export default async function BlogIndexPage() {
-    let blogs = [];
+function getReadTimeMinutes(content = '') {
+    const words = String(content).trim().split(/\s+/).filter(Boolean).length;
+    return Math.max(2, Math.ceil(words / 200));
+}
+
+function formatBlogDate(dateValue, monthFormat = 'short') {
+    if (!dateValue) return '';
+    return new Date(dateValue).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: monthFormat,
+        year: 'numeric'
+    });
+}
+
+export default async function BlogIndexPage({ searchParams }) {
+    const resolvedSearchParams = (await searchParams) || {};
+    const activeTag = typeof resolvedSearchParams.tag === 'string' ? resolvedSearchParams.tag.trim() : '';
+
+    let allBlogs = [];
     try {
         await dbConnect();
         const rawBlogs = await getBlogsBy(
-            { status: 'published' }, 
-            'title slug excerpt coverImage tags publishedAt createdAt content', 
-            null, 
+            { status: 'published' },
+            'title slug excerpt coverImage tags publishedAt createdAt content',
+            null,
             { publishedAt: -1, createdAt: -1 }
         );
-        blogs = JSON.parse(JSON.stringify(rawBlogs || []));
+        allBlogs = JSON.parse(JSON.stringify(rawBlogs || []));
     } catch {
-        blogs = [];
+        allBlogs = [];
     }
+
+    const availableTags = [
+        ...new Set(
+            allBlogs
+                .flatMap((b) => (Array.isArray(b.tags) ? b.tags : []))
+                .map((t) => String(t).trim())
+                .filter(Boolean)
+        )
+    ].slice(0, 8);
+
+    const blogs = activeTag
+        ? allBlogs.filter((b) =>
+              Array.isArray(b.tags) && b.tags.some((t) => String(t).trim().toLowerCase() === activeTag.toLowerCase())
+          )
+        : allBlogs;
 
     const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://tripdhara.in';
 
@@ -45,7 +74,7 @@ export default async function BlogIndexPage() {
         name: 'Tripdhara Himalayan Travel Field Guides',
         description: 'Authentic mountain travel dispatches, trekking field guides, and local cultural insights.',
         url: `${siteUrl}/blog`,
-        blogPost: blogs.map(b => ({
+        blogPost: allBlogs.map((b) => ({
             '@type': 'BlogPosting',
             headline: b.title,
             description: b.excerpt,
@@ -58,253 +87,296 @@ export default async function BlogIndexPage() {
     const regularBlogs = blogs.slice(1);
 
     return (
-        <div className="bg-gray-50 min-h-screen font-sans selection:bg-primary-500 selection:text-white pb-24">
+        <div className="bg-gray-50 min-h-screen font-sans selection:bg-primary-600 selection:text-white pb-20">
             <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(blogListJsonLd) }}
             />
 
-            {/* Grand Hero Header with Mountain Gradient */}
-            <div className="bg-gray-950 pt-36 sm:pt-40 pb-20 relative overflow-hidden text-white">
+            {/* Mountain Hero matching Tripdhara subpage transition into gray-50 */}
+            <header className="relative bg-gray-950 pt-36 sm:pt-40 pb-20 sm:pb-24 overflow-hidden text-white">
                 <Image
                     src="/img/background.png"
-                    alt="Himalayan Field Reports"
+                    alt="Himalayan mountain ridges at dawn"
                     fill
                     priority
                     loading="eager"
                     sizes="100vw"
-                    className="object-cover opacity-25 scale-105"
+                    className="object-cover opacity-30"
                 />
-                <div className="absolute inset-0 bg-gray-950/40 mix-blend-multiply" />
-                <div className="absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-950/70 to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-b from-gray-950/80 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-gray-950/55 to-gray-50" />
 
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
-                    <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary-600/90 text-white text-xs font-black uppercase tracking-wider backdrop-blur-md shadow-lg shadow-primary-950/40 mb-4">
-                        <span className="w-2 h-2 rounded-full bg-secondary-400 animate-pulse shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
-                        <BookOpen className="w-3.5 h-3.5" /> Mountain Field Guides
-                    </span>
-                    <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black text-white tracking-tight font-display mb-5 drop-shadow-xl">
-                        Himalayan Dispatches & Insights
-                    </h1>
-                    <p className="text-gray-300 text-base sm:text-lg max-w-2xl mx-auto font-normal leading-relaxed">
-                        Practical route advisories, high-altitude acclimatization tips, village homestay folklore, and outdoor ethics curated by certified Pahadi hosts and expedition leaders.
-                    </p>
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+                    <div className="max-w-3xl">
+                        <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-white text-xs font-medium mb-5">
+                            <BookOpen className="w-3.5 h-3.5 text-primary-300" strokeWidth={1.5} />
+                            <span>Mountain Field Guides</span>
+                        </span>
+
+                        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold text-white tracking-tight font-display leading-[1.08] mb-4">
+                            Himalayan dispatches &amp; field guides
+                        </h1>
+
+                        <p className="text-gray-200 text-base sm:text-lg max-w-2xl font-normal leading-relaxed">
+                            Practical route advisories, acclimatization notes, and village stay guides written with Pahadi hosts and trek leaders across Himachal and Uttarakhand.
+                        </p>
+                    </div>
                 </div>
-            </div>
+            </header>
 
-            {/* Main Content Area */}
-            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            {/* Topic filter bar matching Tripdhara subpage -mt-10 card pattern */}
+            {availableTags.length > 0 && (
+                <section aria-label="Filter guides by topic" className="relative -mt-10 z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-sm flex flex-wrap items-center justify-between gap-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                                href="/blog"
+                                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+                                    !activeTag
+                                        ? 'bg-primary-600 text-white'
+                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200/80 hover:text-gray-900'
+                                }`}
+                            >
+                                All dispatches
+                            </Link>
+                            {availableTags.map((tag) => {
+                                const isActive = activeTag.toLowerCase() === tag.toLowerCase();
+                                return (
+                                    <Link
+                                        key={tag}
+                                        href={`/blog?tag=${encodeURIComponent(tag)}`}
+                                        className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+                                            isActive
+                                                ? 'bg-primary-600 text-white'
+                                                : 'bg-gray-100 text-gray-700 hover:bg-primary-50 hover:text-primary-700'
+                                        }`}
+                                    >
+                                        {tag}
+                                    </Link>
+                                );
+                            })}
+                        </div>
+
+                        <span className="text-xs text-gray-500 font-mono tabular-nums">
+                            {blogs.length} {blogs.length === 1 ? 'guide' : 'guides'}
+                        </span>
+                    </div>
+                </section>
+            )}
+
+            {/* Main Content */}
+            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12">
                 {blogs.length > 0 ? (
                     <div className="space-y-12">
-                        
-                        {/* Featured Hero Article */}
+
+                        {/* Lead Featured Dispatch */}
                         {featuredBlog && (
-                            <div className="relative">
+                            <section aria-label="Featured dispatch">
                                 <Link
                                     href={`/blog/${featuredBlog.slug}`}
-                                    className="group grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl overflow-hidden shadow-sm hover:shadow-2xl border border-gray-200/80 transition-all duration-300 hover:-translate-y-1"
+                                    className="group block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
                                 >
-                                    {/* Featured Image (7 cols) */}
-                                    <div className="lg:col-span-7 aspect-[16/10] lg:aspect-auto relative min-h-[300px] sm:min-h-[400px] bg-gray-950 overflow-hidden">
-                                        <Image
-                                            src={featuredBlog.coverImage || '/img/background.png'}
-                                            alt={featuredBlog.title}
-                                            fill
-                                            priority
-                                            loading="eager"
-                                            sizes="(max-width: 1024px) 100vw, 60vw"
-                                            className="object-cover group-hover:scale-105 transition-transform duration-700 opacity-90"
-                                        />
-                                        <div className="absolute inset-0 bg-gradient-to-t from-gray-950/70 via-transparent to-transparent" />
-                                        <div className="absolute top-4 left-4 flex flex-wrap gap-2">
-                                            <span className="px-3 py-1 rounded-full bg-primary-600 text-white text-xs font-black uppercase tracking-wider shadow-md">
-                                                Featured Dispatch
-                                            </span>
+                                    <article className="grid grid-cols-1 lg:grid-cols-12 bg-white rounded-2xl overflow-hidden border border-gray-200/80 shadow-sm hover:border-gray-300 hover:shadow-md transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]">
+                                        <div className="lg:col-span-7 relative aspect-[16/10] lg:aspect-auto lg:min-h-[380px] bg-gray-100 overflow-hidden">
+                                            <Image
+                                                src={featuredBlog.coverImage || '/img/background.png'}
+                                                alt={featuredBlog.title}
+                                                fill
+                                                priority
+                                                loading="eager"
+                                                sizes="(max-width: 1024px) 100vw, 60vw"
+                                                className="object-cover"
+                                            />
                                             {featuredBlog.tags?.[0] && (
-                                                <span className="px-3 py-1 rounded-full bg-black/50 backdrop-blur-md text-white text-xs font-semibold border border-white/20">
-                                                    #{featuredBlog.tags[0]}
+                                                <span className="absolute top-4 left-4 px-3 py-1 rounded-lg bg-gray-950/75 text-white text-xs font-medium">
+                                                    {featuredBlog.tags[0]}
                                                 </span>
                                             )}
                                         </div>
-                                    </div>
 
-                                    {/* Featured Text (5 cols) */}
-                                    <div className="lg:col-span-5 p-8 sm:p-12 flex flex-col justify-between">
-                                        <div>
-                                            <div className="flex items-center gap-3 text-xs text-gray-400 mb-4">
-                                                <span className="flex items-center gap-1.5 font-medium">
-                                                    <Calendar className="w-3.5 h-3.5 text-primary-600" />
-                                                    {new Date(featuredBlog.publishedAt || featuredBlog.createdAt).toLocaleDateString('en-IN', {
-                                                        day: 'numeric',
-                                                        month: 'long',
-                                                        year: 'numeric'
-                                                    })}
-                                                </span>
-                                                <span>&bull;</span>
-                                                <span className="flex items-center gap-1 text-cyan-700 font-semibold">
-                                                    <Clock className="w-3.5 h-3.5 text-cyan-600" />
-                                                    ~{Math.max(2, Math.ceil((featuredBlog.content || '').split(/\s+/).length / 200))} min read
-                                                </span>
+                                        <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between">
+                                            <div>
+                                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 mb-4 tabular-nums">
+                                                    <span className="font-medium text-primary-700">Featured dispatch</span>
+                                                    <span className="inline-flex items-center gap-1.5">
+                                                        <Calendar className="w-3.5 h-3.5 text-gray-400" strokeWidth={1.5} />
+                                                        {formatBlogDate(featuredBlog.publishedAt || featuredBlog.createdAt, 'long')}
+                                                    </span>
+                                                    <span className="inline-flex items-center gap-1.5">
+                                                        <Clock className="w-3.5 h-3.5 text-gray-400" strokeWidth={1.5} />
+                                                        {getReadTimeMinutes(featuredBlog.content)} min read
+                                                    </span>
+                                                </div>
+
+                                                <h2 className="text-2xl sm:text-3xl font-semibold text-gray-900 font-display group-hover:text-primary-700 transition-colors duration-150 tracking-tight leading-snug mb-3">
+                                                    {featuredBlog.title}
+                                                </h2>
+
+                                                {featuredBlog.excerpt && (
+                                                    <p className="text-sm sm:text-base text-gray-600 line-clamp-4 leading-relaxed mb-6">
+                                                        {featuredBlog.excerpt}
+                                                    </p>
+                                                )}
                                             </div>
 
-                                            <h2 className="text-2xl sm:text-3xl font-black text-gray-900 font-display group-hover:text-primary-600 transition-colors tracking-tight leading-tight mb-4">
-                                                {featuredBlog.title}
-                                            </h2>
-
-                                            {featuredBlog.excerpt && (
-                                                <p className="text-sm sm:text-base text-gray-600 line-clamp-4 leading-relaxed mb-6 font-normal">
-                                                    {featuredBlog.excerpt}
-                                                </p>
-                                            )}
+                                            <footer className="pt-5 border-t border-gray-100 flex items-center justify-between text-xs font-medium text-primary-700">
+                                                <span>Read field guide</span>
+                                                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-150" strokeWidth={1.5} />
+                                            </footer>
                                         </div>
-
-                                        <div className="pt-6 border-t border-gray-100 flex items-center justify-between text-xs font-bold text-primary-600">
-                                            <span className="uppercase tracking-wider font-display">Read Complete Field Guide</span>
-                                            <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
-                                        </div>
-                                    </div>
+                                    </article>
                                 </Link>
-                            </div>
+                            </section>
                         )}
 
-                        {/* Regular Articles Grid */}
+                        {/* Route Reports & Stories Grid */}
                         {regularBlogs.length > 0 && (
-                            <div>
-                                <div className="flex items-center justify-between mb-8 pb-3 border-b border-gray-200">
-                                    <h3 className="text-xl sm:text-2xl font-black font-display text-gray-900 tracking-tight">
-                                        Latest Himalayan Route Reports
-                                    </h3>
-                                    <span className="text-xs font-bold text-gray-400 font-mono">
-                                        {regularBlogs.length} {regularBlogs.length === 1 ? 'Dispatch' : 'Dispatches'}
+                            <section aria-label="Latest route reports">
+                                <div className="flex items-center justify-between mb-6 pb-3 border-b border-gray-200">
+                                    <div className="flex items-center gap-3">
+                                        <span className="w-1 h-5 rounded-full bg-primary-600 shrink-0" aria-hidden="true" />
+                                        <h2 className="text-xl sm:text-2xl font-semibold font-display text-gray-900 tracking-tight">
+                                            {activeTag ? `${activeTag} reports` : 'Latest route reports'}
+                                        </h2>
+                                    </div>
+                                    <span className="text-xs text-gray-500 font-mono tabular-nums">
+                                        {regularBlogs.length} {regularBlogs.length === 1 ? 'article' : 'articles'}
                                     </span>
                                 </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                                     {regularBlogs.map((blog, idx) => {
-                                        const wordCount = (blog.content || '').split(/\s+/).length;
-                                        const readTime = Math.max(2, Math.ceil(wordCount / 200));
+                                        const readTime = getReadTimeMinutes(blog.content);
 
                                         return (
                                             <Link
                                                 key={blog._id || blog.slug}
                                                 href={`/blog/${blog.slug}`}
-                                                className="group flex flex-col bg-white rounded-3xl overflow-hidden shadow-sm hover:shadow-xl border border-gray-200/80 transition-all duration-300 hover:-translate-y-1.5"
+                                                className="group block h-full rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
                                             >
-                                                {/* Cover Thumbnail */}
-                                                <div className="aspect-[16/10] w-full relative bg-gray-950 overflow-hidden">
-                                                    <Image
-                                                        src={blog.coverImage || '/img/background.png'}
-                                                        alt={blog.title}
-                                                        fill
-                                                        priority={idx < 2}
-                                                        loading={idx < 2 ? "eager" : "lazy"}
-                                                        sizes="(max-width: 768px) 100vw, 33vw"
-                                                        className="object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
-                                                    />
-                                                    <div className="absolute inset-0 bg-gradient-to-t from-gray-950/70 via-transparent to-transparent" />
-                                                    {blog.tags?.[0] && (
-                                                        <span className="absolute bottom-3 left-3 text-[10px] font-bold text-white bg-black/50 backdrop-blur-md px-2.5 py-0.5 rounded-full border border-white/20">
-                                                            #{blog.tags[0]}
-                                                        </span>
-                                                    )}
-                                                </div>
-
-                                                {/* Content */}
-                                                <div className="p-6 flex-1 flex flex-col justify-between">
-                                                    <div>
-                                                        <div className="flex items-center justify-between text-xs text-gray-400 mb-3">
-                                                            <span className="flex items-center gap-1.5">
-                                                                <Calendar className="w-3.5 h-3.5 text-primary-600" />
-                                                                {new Date(blog.publishedAt || blog.createdAt).toLocaleDateString('en-IN', {
-                                                                    day: 'numeric',
-                                                                    month: 'short',
-                                                                    year: 'numeric'
-                                                                })}
+                                                <article className="h-full flex flex-col bg-white rounded-2xl overflow-hidden border border-gray-200/80 shadow-sm hover:border-gray-300 hover:shadow-md transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]">
+                                                    <div className="relative aspect-[16/10] w-full bg-gray-100 overflow-hidden">
+                                                        <Image
+                                                            src={blog.coverImage || '/img/background.png'}
+                                                            alt={blog.title}
+                                                            fill
+                                                            priority={idx < 2}
+                                                            loading={idx < 2 ? 'eager' : 'lazy'}
+                                                            sizes="(max-width: 768px) 100vw, 33vw"
+                                                            className="object-cover"
+                                                        />
+                                                        {blog.tags?.[0] && (
+                                                            <span className="absolute bottom-3 left-3 px-2.5 py-1 rounded-md bg-gray-950/75 text-white text-xs font-medium">
+                                                                {blog.tags[0]}
                                                             </span>
-                                                            <span className="flex items-center gap-1 text-gray-400 font-mono text-[11px]">
-                                                                <Clock className="w-3 h-3 text-cyan-600" />
-                                                                ~{readTime}m
-                                                            </span>
-                                                        </div>
-
-                                                        <h4 className="text-lg font-bold text-gray-900 font-display group-hover:text-primary-600 transition-colors line-clamp-2 leading-snug mb-3">
-                                                            {blog.title}
-                                                        </h4>
-
-                                                        {blog.excerpt && (
-                                                            <p className="text-xs text-gray-600 line-clamp-3 leading-relaxed mb-4">
-                                                                {blog.excerpt}
-                                                            </p>
                                                         )}
                                                     </div>
 
-                                                    <div className="pt-4 border-t border-gray-100 flex items-center justify-between text-primary-600 font-bold text-xs">
-                                                        <span className="uppercase tracking-wider font-display">Read Field Guide</span>
-                                                        <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
+                                                    <div className="p-6 flex-1 flex flex-col justify-between">
+                                                        <div>
+                                                            <div className="flex items-center justify-between text-xs text-gray-500 mb-3 tabular-nums">
+                                                                <span className="inline-flex items-center gap-1.5">
+                                                                    <Calendar className="w-3.5 h-3.5 text-gray-400" strokeWidth={1.5} />
+                                                                    {formatBlogDate(blog.publishedAt || blog.createdAt)}
+                                                                </span>
+                                                                <span className="inline-flex items-center gap-1 font-mono text-gray-500">
+                                                                    <Clock className="w-3.5 h-3.5 text-gray-400" strokeWidth={1.5} />
+                                                                    {readTime} min read
+                                                                </span>
+                                                            </div>
+
+                                                            <h3 className="text-lg font-semibold text-gray-900 font-display group-hover:text-primary-700 transition-colors duration-150 line-clamp-2 leading-snug mb-2">
+                                                                {blog.title}
+                                                            </h3>
+
+                                                            {blog.excerpt && (
+                                                                <p className="text-sm text-gray-600 line-clamp-3 leading-relaxed mb-4">
+                                                                    {blog.excerpt}
+                                                                </p>
+                                                            )}
+                                                        </div>
+
+                                                        <footer className="pt-4 border-t border-gray-100 flex items-center justify-between text-xs font-medium text-primary-700">
+                                                            <span>Read guide</span>
+                                                            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-150" strokeWidth={1.5} />
+                                                        </footer>
                                                     </div>
-                                                </div>
+                                                </article>
                                             </Link>
                                         );
                                     })}
                                 </div>
-                            </div>
+                            </section>
                         )}
                     </div>
                 ) : (
-                    /* Zero Data State */
-                    <div className="bg-white rounded-3xl p-12 sm:p-16 text-center border border-gray-200 max-w-2xl mx-auto shadow-sm">
-                        <div className="w-16 h-16 rounded-2xl bg-primary-50 text-primary-600 flex items-center justify-center mx-auto mb-6">
-                            <Compass className="w-8 h-8" />
+                    /* Empty / Filtered State */
+                    <div className="bg-white rounded-2xl p-10 sm:p-12 text-center border border-gray-200/80 max-w-2xl mx-auto shadow-sm">
+                        <div className="w-12 h-12 rounded-xl bg-primary-50 text-primary-700 flex items-center justify-center mx-auto mb-5">
+                            <Compass className="w-6 h-6" strokeWidth={1.5} />
                         </div>
-                        <h2 className="text-2xl font-black text-gray-900 font-display mb-3">
-                            Editorial Guides in Curation
+                        <h2 className="text-2xl font-semibold text-gray-900 font-display mb-2">
+                            {activeTag ? `No guides tagged "${activeTag}" yet` : 'Editorial guides in curation'}
                         </h2>
-                        <p className="text-sm text-gray-600 leading-relaxed max-w-md mx-auto mb-8 font-normal">
-                            Our field coordinators, trek leaders, and local hosts in Rishikesh and Himachal are drafting detailed route advisories, high-altitude acclimatization guides, and Pahadi cultural stories.
+                        <p className="text-sm text-gray-600 leading-relaxed max-w-md mx-auto mb-6">
+                            {activeTag
+                                ? 'Clear the topic filter to browse all published route advisories, homestay notes, and trekking reports.'
+                                : 'Our field coordinators and local Pahadi hosts in Rishikesh and Himachal are preparing route advisories and trekking reports.'}
                         </p>
-                        <div className="flex flex-wrap justify-center gap-4">
-                            <Link
-                                href="/packages"
-                                className="px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl text-xs transition-colors shadow-md"
-                            >
-                                Explore Verified Packages
-                            </Link>
+                        <div className="flex flex-wrap justify-center gap-3">
+                            {activeTag ? (
+                                <Link
+                                    href="/blog"
+                                    className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 active:scale-[0.98] text-white font-medium rounded-xl text-sm transition-[background-color,transform] duration-150"
+                                >
+                                    View all guides
+                                </Link>
+                            ) : (
+                                <Link
+                                    href="/packages"
+                                    className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 active:scale-[0.98] text-white font-medium rounded-xl text-sm transition-[background-color,transform] duration-150"
+                                >
+                                    Explore verified packages
+                                </Link>
+                            )}
                             <Link
                                 href="/contact"
-                                className="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold rounded-xl text-xs transition-colors"
+                                className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200/80 text-gray-800 font-medium rounded-xl text-sm transition-colors duration-150"
                             >
-                                Ask Our Travel Desk
+                                Ask our travel desk
                             </Link>
                         </div>
                     </div>
                 )}
 
-                {/* Grand Footer Call-to-Action Banner */}
-                <section className="mt-20 bg-gradient-to-r from-gray-950 via-gray-900 to-gray-950 rounded-3xl p-8 sm:p-14 text-white relative overflow-hidden shadow-2xl border border-white/10">
-                    <div className="absolute -right-10 -bottom-10 w-96 h-96 rounded-full bg-primary-600/10 blur-3xl pointer-events-none" />
-                    <div className="relative z-10 max-w-3xl space-y-4">
-                        <span className="text-xs font-bold uppercase tracking-widest text-secondary-400 flex items-center gap-2">
-                            <Sparkles className="w-4 h-4" /> Travel With Mountain Locals
-                        </span>
-                        <h2 className="text-3xl sm:text-5xl font-black font-display tracking-tight leading-tight">
-                            Ready to Explore the Indian Himalayas?
-                        </h2>
-                        <p className="text-gray-300 text-sm sm:text-base leading-relaxed">
-                            Discover verified homestays, mountain cabs, and guided treks curated directly with local Pahadi families in Himachal Pradesh and Uttarakhand.
-                        </p>
-                        <div className="pt-4 flex flex-wrap gap-4">
+                {/* Grounded Call-to-Action consistent with Tripdhara footer chrome */}
+                <section className="mt-16 bg-gray-900 rounded-2xl p-8 sm:p-12 text-white border border-gray-800">
+                    <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+                        <div className="max-w-2xl space-y-3">
+                            <span className="inline-flex items-center gap-2 text-xs font-medium text-primary-300">
+                                <span className="w-4 h-px bg-primary-400" aria-hidden="true" />
+                                Travel with mountain locals
+                            </span>
+                            <h2 className="text-2xl sm:text-4xl font-semibold font-display tracking-tight leading-snug text-white">
+                                Plan your stay or trek across Himachal and Uttarakhand
+                            </h2>
+                            <p className="text-gray-300 text-sm sm:text-base leading-relaxed">
+                                Book verified family homestays, mountain cabs, and guided treks directly with local Pahadi hosts.
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap gap-3 shrink-0">
                             <Link
                                 href="/packages"
-                                className="px-6 py-3.5 bg-primary-600 hover:bg-primary-500 text-white rounded-2xl font-bold text-xs uppercase tracking-wider transition-all shadow-lg shadow-primary-600/30 hover:scale-105"
+                                className="px-5 py-3 bg-primary-600 hover:bg-primary-500 active:scale-[0.98] text-white rounded-xl font-medium text-sm transition-[background-color,transform] duration-150"
                             >
-                                Explore All Packages
+                                Explore packages
                             </Link>
                             <Link
                                 href="/contact"
-                                className="px-6 py-3.5 bg-white/10 hover:bg-white/20 text-white rounded-2xl font-bold text-xs uppercase tracking-wider transition-all border border-white/20 hover:scale-105"
+                                className="px-5 py-3 bg-white/10 hover:bg-white/15 active:scale-[0.98] text-white rounded-xl font-medium text-sm border border-white/15 transition-[background-color,transform] duration-150"
                             >
-                                Custom Itinerary Request
+                                Request itinerary
                             </Link>
                         </div>
                     </div>

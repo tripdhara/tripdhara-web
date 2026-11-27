@@ -1,5 +1,5 @@
 import React from 'react';
-import { Info, Sparkles, AlertTriangle, CheckCircle, ChevronRight } from 'lucide-react';
+import { Info, Lightbulb, AlertTriangle, ChevronRight } from 'lucide-react';
 
 /**
  * Helper to slugify a heading title for anchor links
@@ -57,26 +57,19 @@ function sanitizeMarkdownUrl(rawUrl) {
 }
 
 /**
- * Helper to parse inline markdown (bold, italic, code, links)
+ * Helper to parse inline markdown (bold, emphasis, code, links)
  */
 function parseInlineMarkdown(text) {
     if (!text) return '';
 
     let formatted = escapeHtml(text);
 
-    // Replace bold **text**
-    formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold text-gray-900">$1</strong>');
-    
-    // Replace italic *text*
-    formatted = formatted.replace(/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/g, '<em class="italic text-gray-800">$1</em>');
-    
-    // Replace inline code `code`
-    formatted = formatted.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded-md bg-gray-100 text-primary-700 font-mono text-xs font-semibold border border-gray-200/60">$1</code>');
-    
-    // Replace links [text](url) with safe protocol filtering
+    formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-gray-900">$1</strong>');
+    formatted = formatted.replace(/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/g, '<span class="font-medium text-gray-900">$1</span>');
+    formatted = formatted.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-gray-100 text-primary-700 font-mono text-xs border border-gray-200/80">$1</code>');
     formatted = formatted.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
         const safeHref = escapeHtml(sanitizeMarkdownUrl(url));
-        return `<a href="${safeHref}" class="text-primary-600 font-bold hover:text-primary-700 underline decoration-primary-300 hover:decoration-primary-600 transition-colors" target="_blank" rel="noopener noreferrer">${label}</a>`;
+        return `<a href="${safeHref}" class="text-primary-700 font-medium hover:text-primary-800 underline decoration-primary-300 hover:decoration-primary-600 transition-colors" target="_blank" rel="noopener noreferrer">${label}</a>`;
     });
 
     return formatted;
@@ -94,7 +87,7 @@ export default function BlogContentRenderer({ content }) {
     let tableRows = [];
     let inList = false;
     let listItems = [];
-    let listType = 'ul'; // 'ul' or 'ol'
+    let listType = 'ul';
     let inCallout = false;
     let calloutType = 'note';
     let calloutLines = [];
@@ -105,25 +98,24 @@ export default function BlogContentRenderer({ content }) {
         const currentRows = [...tableRows];
         tableRows = [];
 
-        // Check for header row and separator
         const headerRow = currentRows[0];
-        const bodyRows = currentRows.slice(2); // row 1 is separator | :--- | :--- |
+        const bodyRows = currentRows.slice(2);
 
         return (
-            <div key={`table-${key}`} className="my-8 overflow-x-auto rounded-2xl border border-gray-200/90 shadow-sm bg-white">
-                <table className="w-full text-left text-sm border-collapse">
-                    <thead className="bg-gray-50/90 border-b border-gray-200 text-xs font-bold text-gray-900 uppercase tracking-wider font-display">
+            <div key={`table-${key}`} className="my-8 overflow-x-auto rounded-xl border border-gray-200 bg-white">
+                <table className="w-full text-left text-sm border-collapse tabular-nums">
+                    <thead className="bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-900 font-display">
                         <tr>
                             {headerRow.map((cell, cIdx) => (
-                                <th key={cIdx} className="px-5 py-3.5" dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(cell) }} />
+                                <th key={cIdx} className="px-4 py-3" dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(cell) }} />
                             ))}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 text-gray-700">
                         {bodyRows.map((row, rIdx) => (
-                            <tr key={rIdx} className={rIdx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40 hover:bg-primary-50/20 transition-colors'}>
+                            <tr key={rIdx} className={rIdx % 2 === 0 ? 'bg-white' : 'bg-gray-50/60'}>
                                 {row.map((cell, cIdx) => (
-                                    <td key={cIdx} className="px-5 py-3.5 leading-relaxed" dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(cell) }} />
+                                    <td key={cIdx} className="px-4 py-3 leading-relaxed" dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(cell) }} />
                                 ))}
                             </tr>
                         ))}
@@ -143,8 +135,8 @@ export default function BlogContentRenderer({ content }) {
             return (
                 <ol key={`ol-${key}`} className="my-6 space-y-3 pl-0 list-none">
                     {currentItems.map((item, iIdx) => (
-                        <li key={iIdx} className="flex items-start gap-3.5 text-base text-gray-800 leading-relaxed">
-                            <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary-100 text-primary-700 font-bold text-xs flex items-center justify-center mt-0.5 shadow-sm font-mono">
+                        <li key={iIdx} className="flex items-start gap-3 text-base text-gray-700 leading-relaxed">
+                            <span className="flex-shrink-0 w-6 h-6 rounded-md bg-primary-50 text-primary-700 font-medium text-xs flex items-center justify-center mt-0.5 font-mono tabular-nums border border-primary-200/70">
                                 {iIdx + 1}
                             </span>
                             <span className="flex-1" dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(item) }} />
@@ -157,8 +149,8 @@ export default function BlogContentRenderer({ content }) {
         return (
             <ul key={`ul-${key}`} className="my-6 space-y-2.5 pl-0 list-none">
                 {currentItems.map((item, iIdx) => (
-                    <li key={iIdx} className="flex items-start gap-3 text-base text-gray-800 leading-relaxed">
-                        <span className="w-2 h-2 rounded-full bg-primary-500 mt-2.5 shrink-0 shadow-[0_0_6px_rgba(16,185,129,0.5)]" />
+                    <li key={iIdx} className="flex items-start gap-3 text-base text-gray-700 leading-relaxed">
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary-600 mt-2.5 shrink-0" aria-hidden="true" />
                         <span className="flex-1" dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(item) }} />
                     </li>
                 ))}
@@ -174,29 +166,29 @@ export default function BlogContentRenderer({ content }) {
 
         const calloutStyles = {
             note: {
-                bg: 'bg-cyan-50/80 border-cyan-300 text-cyan-950',
-                icon: <Info className="w-5 h-5 text-cyan-600 shrink-0 mt-0.5" />,
-                label: 'Field Advisory'
+                bg: 'bg-gray-50 border-primary-600 text-gray-800',
+                icon: <Info className="w-4 h-4 text-primary-600 shrink-0 mt-0.5" strokeWidth={1.5} />,
+                label: 'Field advisory'
             },
             tip: {
-                bg: 'bg-emerald-50/80 border-emerald-300 text-emerald-950',
-                icon: <Sparkles className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />,
-                label: 'Pro Trekker Tip'
+                bg: 'bg-primary-50/60 border-primary-600 text-gray-800',
+                icon: <Lightbulb className="w-4 h-4 text-primary-700 shrink-0 mt-0.5" strokeWidth={1.5} />,
+                label: 'Trekker tip'
             },
             warning: {
-                bg: 'bg-amber-50/80 border-amber-300 text-amber-950',
-                icon: <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />,
-                label: 'High-Altitude Safety Warning'
+                bg: 'bg-amber-50/70 border-amber-600 text-amber-950',
+                icon: <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" strokeWidth={1.5} />,
+                label: 'Safety warning'
             }
         };
 
         const currentStyle = calloutStyles[calloutType] || calloutStyles.note;
 
         return (
-            <div key={`callout-${key}`} className={`my-8 p-5 sm:p-6 rounded-2xl border-l-4 shadow-sm flex items-start gap-4 ${currentStyle.bg}`}>
+            <div key={`callout-${key}`} className={`my-6 p-4 sm:p-5 rounded-xl border border-gray-200/80 border-l-4 flex items-start gap-3 ${currentStyle.bg}`}>
                 {currentStyle.icon}
                 <div className="flex-1">
-                    <span className="block text-[11px] font-black uppercase tracking-wider mb-1 font-display opacity-80">
+                    <span className="block text-xs font-semibold mb-1 font-display text-gray-900">
                         {currentStyle.label}
                     </span>
                     <p className="text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(text) }} />
@@ -209,7 +201,6 @@ export default function BlogContentRenderer({ content }) {
         const line = lines[i];
         const trimmed = line.trim();
 
-        // Check Table Row
         if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
             if (inList) elements.push(flushList(i));
             if (inCallout) elements.push(flushCallout(i));
@@ -217,14 +208,13 @@ export default function BlogContentRenderer({ content }) {
             const cells = trimmed
                 .slice(1, -1)
                 .split('|')
-                .map(c => c.trim());
+                .map((c) => c.trim());
             tableRows.push(cells);
             continue;
         } else if (inTable) {
             elements.push(flushTable(i));
         }
 
-        // Check Callout Block (> [!NOTE], > [!TIP], > [!WARNING])
         if (trimmed.startsWith('> [!NOTE]')) {
             if (inList) elements.push(flushList(i));
             if (inTable) elements.push(flushTable(i));
@@ -250,20 +240,18 @@ export default function BlogContentRenderer({ content }) {
             elements.push(flushCallout(i));
         }
 
-        // Standard Blockquote (> quote)
-        if (trimmed.startsWith('>')) {
+        if (trimmed.startsWith('>') ) {
             if (inList) elements.push(flushList(i));
             if (inTable) elements.push(flushTable(i));
             const quoteText = trimmed.replace(/^>\s*/, '');
             elements.push(
-                <blockquote key={`quote-${i}`} className="my-6 pl-5 py-2 border-l-4 border-primary-500 bg-gray-50/80 rounded-r-2xl italic text-gray-700 text-base leading-relaxed">
+                <blockquote key={`quote-${i}`} className="my-6 pl-5 py-2 border-l-2 border-primary-600 bg-gray-50 rounded-r-xl text-gray-700 text-base leading-relaxed">
                     <p dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(quoteText) }} />
                 </blockquote>
             );
             continue;
         }
 
-        // Check Unordered List (- item or * item)
         if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
             if (inTable) elements.push(flushTable(i));
             if (!inList || listType !== 'ul') {
@@ -275,7 +263,6 @@ export default function BlogContentRenderer({ content }) {
             continue;
         }
 
-        // Check Ordered List (1. item)
         if (/^\d+\.\s+/.test(trimmed)) {
             if (inTable) elements.push(flushTable(i));
             if (!inList || listType !== 'ol') {
@@ -291,18 +278,15 @@ export default function BlogContentRenderer({ content }) {
             elements.push(flushList(i));
         }
 
-        // Horizontal Divider (---)
         if (trimmed === '---' || trimmed === '***') {
-            elements.push(<hr key={`hr-${i}`} className="my-10 border-t border-gray-200/80" />);
+            elements.push(<hr key={`hr-${i}`} className="my-8 border-t border-gray-200" />);
             continue;
         }
 
-        // Headings
         if (trimmed.startsWith('# ')) {
             const headingText = trimmed.replace(/^#\s+/, '').trim();
-            // Skip H1 if it repeats the article title, or render as styled title
             elements.push(
-                <h1 key={`h1-${i}`} className="text-3xl sm:text-4xl font-black text-gray-950 font-display tracking-tight mt-10 mb-6">
+                <h1 key={`h1-${i}`} className="text-3xl sm:text-4xl font-semibold text-gray-900 font-display tracking-tight mt-8 mb-5">
                     {headingText}
                 </h1>
             );
@@ -313,16 +297,16 @@ export default function BlogContentRenderer({ content }) {
             const headingText = trimmed.replace(/^##\s+/, '').trim();
             const id = slugifyHeading(headingText);
             elements.push(
-                <h2 
-                    key={`h2-${i}`} 
-                    id={id} 
-                    className="text-2xl sm:text-3xl font-black text-gray-900 font-display tracking-tight mt-12 mb-5 pt-4 border-b border-gray-100 flex items-center justify-between group"
+                <h2
+                    key={`h2-${i}`}
+                    id={id}
+                    className="text-2xl sm:text-3xl font-semibold text-gray-900 font-display tracking-tight mt-10 mb-4 pb-3 border-b border-gray-100 flex items-center justify-between group"
                 >
                     <span className="flex items-center gap-3">
-                        <span className="w-2.5 h-6 rounded-full bg-primary-600 shrink-0" />
+                        <span className="w-1 h-6 rounded-full bg-primary-600 shrink-0" aria-hidden="true" />
                         <span>{headingText}</span>
                     </span>
-                    <a href={`#${id}`} className="text-gray-300 hover:text-primary-600 text-sm opacity-0 group-hover:opacity-100 transition-opacity font-mono">
+                    <a href={`#${id}`} className="text-gray-300 hover:text-primary-600 text-sm opacity-0 group-hover:opacity-100 transition-opacity duration-150 font-mono" aria-label={`Link to ${headingText}`}>
                         #
                     </a>
                 </h2>
@@ -334,31 +318,29 @@ export default function BlogContentRenderer({ content }) {
             const headingText = trimmed.replace(/^###\s+/, '').trim();
             const id = slugifyHeading(headingText);
             elements.push(
-                <h3 
-                    key={`h3-${i}`} 
-                    id={id} 
-                    className="text-xl sm:text-2xl font-bold text-gray-900 font-display tracking-tight mt-8 mb-4 flex items-center gap-2"
+                <h3
+                    key={`h3-${i}`}
+                    id={id}
+                    className="text-xl font-semibold text-gray-900 font-display tracking-tight mt-8 mb-3 flex items-center gap-2"
                 >
-                    <ChevronRight className="w-5 h-5 text-primary-500" />
+                    <ChevronRight className="w-4 h-4 text-primary-600 shrink-0" strokeWidth={1.5} />
                     <span>{headingText}</span>
                 </h3>
             );
             continue;
         }
 
-        // Regular Paragraphs
         if (trimmed.length > 0) {
             elements.push(
-                <p 
-                    key={`p-${i}`} 
-                    className="text-base sm:text-lg text-gray-700 leading-relaxed my-5 font-normal selection:bg-primary-100"
-                    dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(trimmed) }} 
+                <p
+                    key={`p-${i}`}
+                    className="text-base text-gray-700 leading-relaxed my-4 font-normal selection:bg-primary-100"
+                    dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(trimmed) }}
                 />
             );
         }
     }
 
-    // Flush any pending lists, tables, or callouts at EOF
     if (inList) elements.push(flushList('eof'));
     if (inTable) elements.push(flushTable('eof'));
     if (inCallout) elements.push(flushCallout('eof'));

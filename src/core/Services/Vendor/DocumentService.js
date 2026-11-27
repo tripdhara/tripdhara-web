@@ -3,7 +3,7 @@ import { RESPONSE_MESSAGES, VERIFICATION_STATUS } from '@/core/Constants/index.j
 import Vendor from '@/core/Models/Vendor.js';
 import User from '@/core/Models/User.js';
 import CacheService from '@/core/Services/CacheService.js';
-import { AppError } from '@/core/Errors/AppError.js';
+import AppError from '@/core/Errors/AppError.js';
 import { getBusinessByUserId } from '@/core/Helpers/queryHelpers.js';
 import { userAuthResponse } from '@/core/Helpers/userProfileHelper.js';
 

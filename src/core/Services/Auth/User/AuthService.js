@@ -14,7 +14,7 @@ import { USER_ROLES, AUTH_PROVIDERS, STATUS, RESPONSE_MESSAGES, VENDOR_STATUS, D
 
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
-import { AppError } from '@/core/Errors/AppError.js';
+import AppError from '@/core/Errors/AppError.js';
 
 async function getApplePublicKey(kid) {
     try {

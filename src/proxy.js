@@ -4,6 +4,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
     'https://tripdhara.in',
     'https://www.tripdhara.in',
     'https://admin.tripdhara.in',
+    'https://api.tripdhara.in',
 ];
 
 const isAllowedOrigin = (origin) => {

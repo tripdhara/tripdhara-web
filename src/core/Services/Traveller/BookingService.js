@@ -11,7 +11,7 @@ import RazorpayService from '@/core/Services/General/RazorpayService.js';
 import PackageService from '@/core/Services/Traveller/PackageService.js';
 import InventoryService from '@/core/Services/Traveller/InventoryService.js';
 import CacheService from '@/core/Services/CacheService.js';
-import { AppError } from '@/core/Errors/AppError.js';
+import AppError from '@/core/Errors/AppError.js';
 import { getAppConfig } from '@/core/Lib/appConfig.js';
 import { RESPONSE_MESSAGES, BOOKING_STATUS, PAYMENT_STATUS, REFUND_STATUS } from '@/core/Constants/index.js';
 import BusinessService from '@/core/Services/Vendor/BusinessService.js';

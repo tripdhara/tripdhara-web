@@ -3,7 +3,7 @@ import Booking from '@/core/Models/Booking.js';
 import NotificationService from '@/core/Services/General/NotificationService.js';
 import { BOOKING_STATUS, PAYMENT_STATUS, RESPONSE_MESSAGES } from '@/core/Constants/index.js';
 import { getBookingById as fetchBookingById, getBookingBy } from '@/core/Helpers/queryHelpers.js';
-import { AppError } from '@/core/Errors/AppError.js';
+import AppError from '@/core/Errors/AppError.js';
 
 /**
  * BookingService (Common)

@@ -1,3 +1,5 @@
+import { INVALID } from "zod";
+
 export const RESPONSE_MESSAGES = {
     SUCCESS: {
         GENERIC: 'Action completed successfully.',
@@ -286,6 +288,9 @@ export const RESPONSE_MESSAGES = {
         DELETED: 'Inquiry record removed.',
         NOT_FOUND: 'Inquiry details not found.',
     },
+    ID: {
+        INVALID: 'Please Provide Valid id.',
+    }
 };
 
 export const NOTIFICATION_MESSAGES = {

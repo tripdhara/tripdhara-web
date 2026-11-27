@@ -35,8 +35,8 @@ class AuthController extends Controller {
 
             const { email: validEmail, phone: validPhone, role: validRole } = validationResult.data;
             const identifier = validEmail ? validEmail.toLowerCase().trim() : validPhone.trim();
-            await UserAuthService.initiateOTP({ identifier, role: validRole, termsAccepted: true });
-            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.AUTH.OTP_SENT, { email: validEmail, phone: validPhone });
+            const otp = await UserAuthService.initiateOTP({ identifier, role: validRole, termsAccepted: true });
+            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.AUTH.OTP_SENT, { email: validEmail, phone: validPhone, otp });
         } catch (error) {
             return this.error(HTTP_STATUS.FORBIDDEN, RESPONSE_MESSAGES.AUTH.OTP_FAILED);
         }

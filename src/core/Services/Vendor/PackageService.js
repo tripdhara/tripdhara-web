@@ -7,7 +7,7 @@ import { item, vendorPackagePayload, findOrCreateCatalog } from '@/core/Helpers/
 import { getPackageItemById, getBusinessById, getBusinessByUserId } from '@/core/Helpers/queryHelpers.js';
 import CacheService from '@/core/Services/CacheService.js';
 import { getLogger } from '@/core/Lib/logger.js';
-// import { AppError } from '@/core/Errors/AppError.js';
+// import AppError from '@/core/Errors/AppError.js';
 import { clearBrowseCache } from '@/core/Helpers/Package/testBrowsePackages.js';
 
 /**

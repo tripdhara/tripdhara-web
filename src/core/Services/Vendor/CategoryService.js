@@ -7,7 +7,7 @@ import { RESPONSE_MESSAGES, VERIFICATION_STATUS } from '@/core/Constants/index.j
 import CacheService from '@/core/Services/CacheService.js';
 import { getBusinessByUserId, getVendorDocumentsBy, getCategoriesBy, getCategoryBy, getCategoryDocumentsBy, getBusinessBy } from '@/core/Helpers/queryHelpers.js';
 import { evaluateCategoryDocumentStatus } from '@/core/Helpers/categoryHelper.js';
-import { AppError } from '@/core/Errors/AppError.js';
+import AppError from '@/core/Errors/AppError.js';
 
 /**
  * CategoryService (Vendor Scope) - Facilitates the lifecycle of business

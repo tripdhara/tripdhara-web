@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import Booking from '@/core/Models/Booking.js';
 import NotificationService from '@/core/Services/General/NotificationService.js';
 import CacheService from '@/core/Services/CacheService.js';
-import { AppError } from '@/core/Errors/AppError.js';
+import AppError from '@/core/Errors/AppError.js';
 import { getLogger } from '@/core/Lib/logger.js';
 import { getBookingBy, getBookingById } from '@/core/Helpers/queryHelpers.js';
 import { RESPONSE_MESSAGES, BOOKING_STATUS, PAYMENT_STATUS } from '@/core/Constants/index.js';

@@ -117,7 +117,7 @@ function getBrowseCacheKey(q) {
  * @returns {Promise<Object>} Formatted result object with items, ratings, wishlist flags, and pagination
  */
 export async function getBrowsePackages(options = {}) {
-    const { userId, page = 1, limit = 10, minPrice = 0, maxPrice = null, format, sort = '', query = '', category = '', lat = null, lng = null, radius = null, address = '' } = options;
+    const { userId, page = 1, limit = 10, minPrice = 0, maxPrice = null, format, sort = 'newest', query = '', category = '', lat = null, lng = null, radius = null, address = '' } = options;
 
     let isFlat = false;
     if (format === 'flat') isFlat = true;

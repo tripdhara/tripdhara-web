@@ -73,7 +73,7 @@ function getBrowseCacheKey(q) {
 // =============================================================================
 
 export async function getTestBrowsePackages(options = {}) {
-    const { userId = null, businessId = null, page = 1, limit = 10, minPrice = 0, maxPrice = null, format, sort = '', query = '', category = '', lat = null, lng = null, radius = null, address = '' } = options;
+    const { userId = null, businessId = null, page = 1, limit = 10, minPrice = 0, maxPrice = null, format, sort = 'newest', query = '', category = '', lat = null, lng = null, radius = null, address = '' } = options;
 
     const isFlat = format === 'flat';
     const cacheKey = getBrowseCacheKey(options);
@@ -114,24 +114,7 @@ export async function getTestBrowsePackages(options = {}) {
         getManyBy(VendorClosure, closureQuery, 'vendor'),
         getManyBy(VendorDocument, docQuery, 'vendor category_slug status url expiry_date')
     ]);
-
-
-    // const docQuery = {};
-    // if (category && categoryObj?.slug) docQuery.category_slug = categoryObj.slug;
-
-    // const [activeClosures, allCategoryDocs] = await Promise.all([
-    //     getManyBy(VendorClosure, { isActive: true, startDate: { $lte: now }, endDate: { $gte: now } }, 'vendor'),
-    //     getManyBy(VendorDocument, docQuery, 'vendor category_slug status url expiry_date')
-    // ]);
-
     if (!allCategoryDocs || allCategoryDocs.length === 0) return buildEmptyResult(isFlat, { sort, page, limit });
-
-    // =========================================================================
-    // STEP 2: Strict Category Compliance & Expiry Enforcement
-    // =========================================================================
-    // Rule:
-    // (a) Category must have AT LEAST 1 verified document with non-empty URL.
-    // (b) STRICT BLOCK: If ANY document for this category is unverified (pending/rejected) OR expired -> BLOCK CATEGORY!
 
     const vendorCategoryMap = new Map(); // vendorId -> Set of allowed category slugs
     const invalidVendorCategories = new Set(); // Set of "vendorId::catSlug" with any invalid/expired doc
@@ -144,9 +127,8 @@ export async function getTestBrowsePackages(options = {}) {
 
         const vendorCatKey = `${vId}::${catSlug}`;
 
-        // 1. Check if expired
         const isExpired = doc.expiry_date && new Date(doc.expiry_date) < now;
-        // 2. Check if unverified (pending or rejected or missing URL)
+
         const isUnverified = doc.status !== VERIFICATION_STATUS.VERIFIED || !doc.url;
 
         if (isExpired || isUnverified) {
@@ -154,7 +136,6 @@ export async function getTestBrowsePackages(options = {}) {
             return;
         }
 
-        // Verified and unexpired document
         const count = verifiedVendorCategories.get(vendorCatKey) || 0;
         verifiedVendorCategories.set(vendorCatKey, count + 1);
     });
@@ -298,21 +279,13 @@ export async function getTestBrowsePackages(options = {}) {
         });
     }
 
-    // Reviews Lookup (Average Rating & Review Count)
     pipeline.push(itemsReviews());
 
-    // Sorting (price_asc | price_desc | oldest | Newest | rating_asc | rating_desc | default - no sort)
     sortItems(pipeline, sort);
 
-    // Wishlist Resolution (Authenticated Travellers)
     const hasUserId = itemsWishlist(pipeline, userId);
 
-    // Final Project Stage
     pipeline.push(itemsProject(hasUserId));
-
-    // =========================================================================
-    // STEP 6: Execute Pipeline, Permitted Category Validation & Haversine Distance
-    // =========================================================================
 
     const items = await Package.aggregate(pipeline);
     const { latitude, longitude, hasCoords } = normalizeCoordinates(lat, lng);
@@ -324,11 +297,9 @@ export async function getTestBrowsePackages(options = {}) {
         const vId = item.vendor?.toString();
         const catSlug = (item.category_slug || '').toLowerCase();
 
-        // Permitted category validation (Strictly drops any non-permitted category)
         const allowedCategories = vendorCategoryMap.get(vId);
         if (!allowedCategories || !allowedCategories.has(catSlug)) continue;
 
-        // Coordinate Fallback: Package item coordinates -> Vendor business address coordinates
         const vendor = validVendorMap.get(vId);
         const vendorCoords = vendor?.address?.location?.coordinates;
         const itemCoords = item.location?.coordinates;
@@ -336,7 +307,6 @@ export async function getTestBrowsePackages(options = {}) {
         const itemLng = hasVendorCoords ? vendorCoords[0] : itemCoords?.[0];
         const itemLat = hasVendorCoords ? vendorCoords[1] : itemCoords?.[1];
 
-        // Haversine Distance Enforcement
         if (hasCoords) {
             if (itemLat !== undefined && itemLng !== undefined && (itemLat !== 0 || itemLng !== 0)) {
                 const dist = calculateDistanceKm(latitude, longitude, itemLat, itemLng);

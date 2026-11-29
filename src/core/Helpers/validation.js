@@ -399,6 +399,52 @@ export const schemas = {
         content: z.string().min(1).optional()
     }).passthrough(),
 
+    cancellationPolicy: z.object({
+        name: z.string().trim().min(2, 'Policy name must be at least 2 characters').max(120),
+        slug: z.string().trim().max(140).optional(),
+        type: z.enum(['flexible', 'moderate', 'strict', 'non_refundable', 'custom']).optional().default('custom'),
+        summary: optionalString(300),
+        description: optionalString(2000),
+        isRefundable: z.coerce.boolean().optional().default(true),
+        isPlatformFeeRefundable: z.coerce.boolean().optional().default(false),
+        freeCancellationHours: z.coerce.number().min(0).optional().default(0),
+        rules: z.array(
+            z.object({
+                hoursBeforeStart: z.coerce.number().min(0),
+                refundPercentage: z.coerce.number().min(0).max(100),
+                deductionFee: z.coerce.number().min(0).optional().default(0),
+                label: optionalString(200)
+            })
+        ).optional().default([]),
+        isDefault: z.coerce.boolean().optional().default(false),
+        sortOrder: z.coerce.number().int().min(0).optional().default(0),
+        isActive: z.coerce.boolean().optional().default(true)
+    }),
+
+    cancellationPolicyUpdate: z.object({
+        name: z.string().trim().min(2, 'Policy name must be at least 2 characters').max(120).optional(),
+        slug: z.string().trim().max(140).optional(),
+        type: z.enum(['flexible', 'moderate', 'strict', 'non_refundable', 'custom']).optional(),
+        summary: optionalString(300),
+        description: optionalString(2000),
+        isRefundable: z.coerce.boolean().optional(),
+        isPlatformFeeRefundable: z.coerce.boolean().optional(),
+        freeCancellationHours: z.coerce.number().min(0).optional(),
+        rules: z.array(
+            z.object({
+                hoursBeforeStart: z.coerce.number().min(0),
+                refundPercentage: z.coerce.number().min(0).max(100),
+                deductionFee: z.coerce.number().min(0).optional().default(0),
+                label: optionalString(200)
+            })
+        ).optional(),
+        isDefault: z.coerce.boolean().optional(),
+        sortOrder: z.coerce.number().int().min(0).optional(),
+        isActive: z.coerce.boolean().optional()
+    }).refine(data => Object.keys(data).length > 0, {
+        message: RESPONSE_MESSAGES.VALIDATION.REQUIRED_FIELDS
+    }),
+
     locationCountry: z.object({
         name: z.string().min(1),
         code: z.string().min(1).optional(),

@@ -20,6 +20,7 @@ export const PointLocation = {
 
 // Policy:
 const CommonPolicies = {
+    cancellationPolicyId: { type: mongoose.Schema.Types.ObjectId, ref: 'CancellationPolicy', default: DEFAULTS.NULL },
     cancellationPolicy: { type: String, default: DEFAULTS.NULL },
     instructions: { type: String, default: DEFAULTS.NULL }
 };

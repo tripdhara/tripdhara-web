@@ -238,6 +238,11 @@ class AuditService {
                 const { default: Policy } = await import('@/core/Models/Policy.js');
                 return Policy;
             }
+            case 'CANCELLATIONPOLICY':
+            case 'CANCELLATION-POLICIES': {
+                const { default: CancellationPolicy } = await import('@/core/Models/CancellationPolicy.js');
+                return CancellationPolicy;
+            }
             default:
                 return null;
         }

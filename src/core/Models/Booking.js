@@ -99,6 +99,22 @@ const BookingSchema = new mongoose.Schema({
         cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: DEFAULTS.NULL },
         cancelledAt: { type: Date, default: DEFAULTS.NULL },
         role: { type: String, default: DEFAULTS.NULL }
+    },
+
+    // Immutable snapshot of the item's cancellation policy at booking time
+    cancellationPolicy: {
+        policyId: { type: mongoose.Schema.Types.ObjectId, ref: 'CancellationPolicy', default: DEFAULTS.NULL },
+        name: { type: String, default: DEFAULTS.NULL },
+        slug: { type: String, default: DEFAULTS.NULL },
+        type: { type: String, default: DEFAULTS.NULL },
+        isRefundable: { type: Boolean, default: DEFAULTS.TRUE },
+        isPlatformFeeRefundable: { type: Boolean, default: DEFAULTS.FALSE },
+        rules: [{
+            hoursBeforeStart: { type: Number, min: 0 },
+            refundPercentage: { type: Number, min: 0, max: 100 },
+            deductionFee: { type: Number, min: 0, default: 0 },
+            label: { type: String, default: DEFAULTS.NULL }
+        }]
     }
 }, {
     timestamps: DEFAULTS.TRUE,

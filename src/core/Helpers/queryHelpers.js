@@ -5,6 +5,7 @@ import {
     Banner,
     Blog,
     Booking,
+    CancellationPolicy,
     Category,
     CategoryDocument,
     ChatMessage,
@@ -498,6 +499,34 @@ export const getPolicyById = async (id, select = '', populate = null, options = 
  */
 export const getPoliciesBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
     return await getManyBy(Policy, conditions, select, populate, sort, options);
+};
+
+/**
+ * Fetch a single CancellationPolicy record by custom conditions.
+ */
+export const getCancellationPolicyBy = async (conditions, select = '', populate = null, options = {}) => {
+    return await getBy(CancellationPolicy, conditions, select, populate, options);
+};
+
+/**
+ * Fetch a CancellationPolicy record by ID.
+ */
+export const getCancellationPolicyById = async (id, select = '', populate = null, options = {}) => {
+    return await getById(CancellationPolicy, id, select, populate, options);
+};
+
+/**
+ * Fetch multiple CancellationPolicy records by custom conditions.
+ */
+export const getCancellationPoliciesBy = async (conditions = {}, select = '', populate = null, sort = { sortOrder: 1, createdAt: -1 }, options = {}) => {
+    return await getManyBy(CancellationPolicy, conditions, select, populate, sort, options);
+};
+
+/**
+ * Count CancellationPolicy records matching custom conditions.
+ */
+export const countCancellationPoliciesBy = async (conditions = {}) => {
+    return await countBy(CancellationPolicy, conditions);
 };
 
 /**
@@ -998,6 +1027,11 @@ export default {
     getPolicyBy,
     getPolicyById,
     getPoliciesBy,
+    // CancellationPolicy
+    getCancellationPolicyBy,
+    getCancellationPolicyById,
+    getCancellationPoliciesBy,
+    countCancellationPoliciesBy,
     // Blog
     getBlogBy,
     getBlogById,

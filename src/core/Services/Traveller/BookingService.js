@@ -15,7 +15,7 @@ import AppError from '@/core/Errors/AppError.js';
 import { getAppConfig } from '@/core/Lib/appConfig.js';
 import { RESPONSE_MESSAGES, BOOKING_STATUS, PAYMENT_STATUS, REFUND_STATUS } from '@/core/Constants/index.js';
 import BusinessService from '@/core/Services/Vendor/BusinessService.js';
-import { getPackageItemById, getUserById, getBusinessById, getBookingBy, getBookingById } from '@/core/Helpers/queryHelpers.js';
+import { getPackageItemById, getUserById, getBusinessById, getBookingBy, getBookingById, getCancellationPolicyBy } from '@/core/Helpers/queryHelpers.js';
 import { bookingPayload, calculateCancellationRefund } from '@/core/Helpers/bookingHelper.js';
 
 const generateNumericOTP = () => randomInt(100000, 1000000).toString();
@@ -47,6 +47,32 @@ class BookingService {
                 if (!business?.id) throw AppError.notFound(RESPONSE_MESSAGES.VENDOR.NOT_FOUND);
                 const businessId = business.id;
                 const businessAccountDetails = await getBusinessById(businessId, 'bankDetails businessName ownerName');
+
+                // Resolve item-chosen cancellation policy (or platform default) for immutable booking snapshot
+                const selectedPolicyId = packageItem.policies?.cancellationPolicyId || null;
+                let cancellationPolicySnapshot;
+                const policyDoc = selectedPolicyId
+                    ? await getCancellationPolicyBy({ _id: selectedPolicyId, deletedAt: null })
+                    : await getCancellationPolicyBy({ isDefault: true, isActive: true, deletedAt: null });
+
+                if (policyDoc) {
+                    cancellationPolicySnapshot = {
+                        policyId: policyDoc._id || selectedPolicyId || null,
+                        name: policyDoc.name || null,
+                        slug: policyDoc.slug || null,
+                        type: policyDoc.type || null,
+                        isRefundable: policyDoc.isRefundable !== undefined ? Boolean(policyDoc.isRefundable) : true,
+                        isPlatformFeeRefundable: Boolean(policyDoc.isPlatformFeeRefundable),
+                        rules: Array.isArray(policyDoc.rules)
+                            ? policyDoc.rules.map(r => ({
+                                hoursBeforeStart: Number(r.hoursBeforeStart) || 0,
+                                refundPercentage: Number(r.refundPercentage) || 0,
+                                deductionFee: Number(r.deductionFee) || 0,
+                                label: r.label || null
+                            }))
+                            : []
+                    };
+                }
 
 
                 const pricingRules = packageItem.pricing || {};
@@ -204,6 +230,7 @@ class BookingService {
                             },
                             status: BOOKING_STATUS.PENDING,
                             paymentStatus: PAYMENT_STATUS.UNPAID,
+                            ...(cancellationPolicySnapshot ? { cancellationPolicy: cancellationPolicySnapshot } : {}),
                             timeline: [{
                                 status: 'Booking Initiated',
                                 remarks: `Booking record ${bookingCode} created for ${requiredUnits} units. Awaiting payment.`,

@@ -169,6 +169,15 @@ export const adminApi = (fetcher) => ({
         seed: () => fetcher('admin/policies/seed', { method: 'POST' }),
     },
 
+    cancellationPolicies: {
+        getAll: () => fetcher('admin/cancellation-policies'),
+        getById: (id) => fetcher(`admin/cancellation-policies/${id}`),
+        create: (data) => fetcher('admin/cancellation-policies', { method: 'POST', body: prepareBody(data) }),
+        update: (id, data) => fetcher(`admin/cancellation-policies/${id}`, { method: 'PUT', body: prepareBody(data) }),
+        delete: (id) => fetcher(`admin/cancellation-policies/${id}`, { method: 'DELETE' }),
+        seed: () => fetcher('admin/cancellation-policies/seed', { method: 'POST' }),
+    },
+
     // Geography
     locations: {
         createCountry: (data) => fetcher('admin/countries', { method: 'POST', body: prepareBody(data) }),

@@ -29,6 +29,7 @@ describe('Industry Standard: Admin Frontend API Client SDK (adminApi)', () => {
         expect(api.documents).toBeDefined();
         expect(api.settings).toBeDefined();
         expect(api.policies).toBeDefined();
+        expect(api.cancellationPolicies).toBeDefined();
         expect(api.locations).toBeDefined();
     });
 
@@ -80,5 +81,31 @@ describe('Industry Standard: Admin Frontend API Client SDK (adminApi)', () => {
                 body: JSON.stringify({ title: 'Top Himalayan Treks' })
             })
         );
+    });
+
+    it('[CancellationPolicies] should invoke cancellation policy CRUD and seed endpoints', async () => {
+        await api.cancellationPolicies.getAll();
+        expect(mockFetcher).toHaveBeenCalledWith('admin/cancellation-policies');
+
+        await api.cancellationPolicies.create({ name: 'Flexible', type: 'flexible' });
+        expect(mockFetcher).toHaveBeenCalledWith(
+            'admin/cancellation-policies',
+            expect.objectContaining({
+                method: 'POST',
+                body: JSON.stringify({ name: 'Flexible', type: 'flexible' })
+            })
+        );
+
+        await api.cancellationPolicies.update('cp_1', { isActive: false });
+        expect(mockFetcher).toHaveBeenCalledWith(
+            'admin/cancellation-policies/cp_1',
+            expect.objectContaining({ method: 'PUT' })
+        );
+
+        await api.cancellationPolicies.delete('cp_1');
+        expect(mockFetcher).toHaveBeenCalledWith('admin/cancellation-policies/cp_1', { method: 'DELETE' });
+
+        await api.cancellationPolicies.seed();
+        expect(mockFetcher).toHaveBeenCalledWith('admin/cancellation-policies/seed', { method: 'POST' });
     });
 });

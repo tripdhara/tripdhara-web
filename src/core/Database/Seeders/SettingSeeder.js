@@ -1,6 +1,5 @@
 import Setting from '../../Models/Setting.js';
 import { getAppConfig } from '../../Lib/appConfig.js';
-import { DEFAULTS } from '../../Constants/index.js';
 
 export const seedSettings = async () => {
     try {

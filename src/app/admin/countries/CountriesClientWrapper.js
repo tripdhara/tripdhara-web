@@ -27,18 +27,21 @@ export default function CountriesClientWrapper({ initialCountries }) {
         },
         {
             header: 'Code',
-            accessor: 'code',
+            accessor: 'isoCode',
             tdClassName: 'text-sm text-indigo-400 font-mono font-bold',
-            render: (c) => c.code || '-'
+            render: (c) => c.isoCode || '-'
         },
         {
             header: 'Phone Code',
-            accessor: 'dial_code',
-            render: (c) => (
-                <span className={`inline-flex items-center px-2.5 py-1 rounded-sm text-[10px] font-mono tracking-widest uppercase transition-all shadow-[0_0_10px_rgba(0,0,0,0.5)] ${c.isActive !== false ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'}`}>
-                    {c.dial_code ? `+${c.dial_code}` : '-'}
-                </span>
-            )
+            accessor: 'phoneCode',
+            render: (c) => {
+                const isActive = c.status === 'active';
+                return (
+                    <span className={`inline-flex items-center px-2.5 py-1 rounded-sm text-[10px] font-mono tracking-widest uppercase transition-all shadow-[0_0_10px_rgba(0,0,0,0.5)] ${isActive ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'}`}>
+                        {c.phoneCode || '-'}
+                    </span>
+                );
+            }
         },
         {
             header: 'Currency',
@@ -48,12 +51,15 @@ export default function CountriesClientWrapper({ initialCountries }) {
         },
         {
             header: 'Status',
-            accessor: 'isActive',
-            render: (c) => (
-                <span className={`inline-flex items-center px-2.5 py-1 rounded-sm text-[10px] font-mono tracking-widest uppercase transition-all shadow-[0_0_10px_rgba(0,0,0,0.5)] ${c.isActive !== false ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'}`}>
-                    {c.isActive !== false ? 'Active' : 'Inactive'}
-                </span>
-            )
+            accessor: 'status',
+            render: (c) => {
+                const isActive = c.status === 'active';
+                return (
+                    <span className={`inline-flex items-center px-2.5 py-1 rounded-sm text-[10px] font-mono tracking-widest uppercase transition-all shadow-[0_0_10px_rgba(0,0,0,0.5)] ${isActive ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'}`}>
+                        {isActive ? 'Active' : 'Inactive'}
+                    </span>
+                );
+            }
         },
         {
             header: 'Regions',
@@ -86,7 +92,7 @@ export default function CountriesClientWrapper({ initialCountries }) {
                 columns={columns}
                 itemsPerPage={20}
                 searchTerm={searchQuery}
-                searchKeys={['name', 'code', 'dial_code', 'currency']}
+                searchKeys={['name', 'isoCode', 'phoneCode', 'currency']}
                 emptyText="NULL OUTPUT: No territories found in vector."
                 exportFilename="global_nations"
             />

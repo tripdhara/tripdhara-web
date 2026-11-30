@@ -5,11 +5,11 @@ import { seedBlogs } from './BlogSeeder.js';
 const run = async () => {
     try {
         loadEnv();
-        console.log('[Runner] Connecting to database...');
+        console.info('[Runner] Connecting to database...');
         await connectDB();
-        console.log('[Runner] Populating travel blogs...');
+        console.info('[Runner] Populating travel blogs...');
         const res = await seedBlogs();
-        console.log('[Runner] Blog seeding finished:', res);
+        console.info('[Runner] Blog seeding finished:', res);
         process.exit(0);
     } catch (err) {
         console.error('[Runner] Seeding error:', err);
@@ -17,4 +17,8 @@ const run = async () => {
     }
 };
 
-run();
+if (process.env.NODE_ENV !== 'test') {
+    run();
+}
+
+export default run;

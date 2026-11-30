@@ -1,4 +1,3 @@
-import mongoose from 'mongoose';
 import Blog from '../../Models/Blog.js';
 import User from '../../Models/User.js';
 import { USER_ROLES } from '../../Constants/index.js';

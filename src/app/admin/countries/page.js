@@ -9,7 +9,7 @@ export const metadata = {
 export default async function CountriesPage() {
     // 1. Fetch initial data from Service (Server-side)
     const rawCountries = await LocationService.listCountries();
-    
+
     // 2. Serialize to safely pass to Client Component
     const initialCountries = JSON.parse(JSON.stringify(rawCountries || []));
 

@@ -33,22 +33,22 @@ class BusinessService {
     // Sync Business Profile (Handles Update/Create)
     async syncBusinessProfile(userId, profileData) {
         const updateData = { ...profileData };
-        if (profileData.documents) {
-            delete updateData.documents;
-            for (const key in profileData.documents) {
-                if (profileData.documents[key] !== undefined) {
-                    const docObj = profileData.documents[key];
-                    if (typeof docObj === 'object' && docObj !== null && !Array.isArray(docObj)) {
-                        updateData[`documents.${key}`] = {
-                            ...docObj,
-                            status: 'pending'
-                        };
-                    } else {
-                        updateData[`documents.${key}`] = docObj;
-                    }
-                }
-            }
-        }
+        // if (profileData.documents) {
+        //     delete updateData.documents;
+        //     for (const key in profileData.documents) {
+        //         if (profileData.documents[key] !== undefined) {
+        //             const docObj = profileData.documents[key];
+        //             if (typeof docObj === 'object' && docObj !== null && !Array.isArray(docObj)) {
+        //                 updateData[`documents.${key}`] = {
+        //                     ...docObj,
+        //                     status: 'pending'
+        //                 };
+        //             } else {
+        //                 updateData[`documents.${key}`] = docObj;
+        //             }
+        //         }
+        //     }
+        // }
         if (profileData.bankDetails) {
             delete updateData.bankDetails;
             for (const key in profileData.bankDetails) {

@@ -149,7 +149,8 @@ export async function item(userId, category, payload, itemId = null) {
     if (itemDoc.details && itemDoc.details.startPoint) mapToGeoJSON(itemDoc.details.startPoint);
     if (itemDoc.details && itemDoc.details.endPoint) mapToGeoJSON(itemDoc.details.endPoint);
 
-    await pkg.save();
+    // await pkg.save();
+    await pkg.save({ validateModifiedOnly: true });
 
     const savedItem = pkg[schemaKey].id(itemDoc._id);
 

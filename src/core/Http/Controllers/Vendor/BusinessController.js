@@ -28,7 +28,7 @@ class BusinessController extends Controller {
     // GET /vendor/business/profile
     async getProfile(req) {
         try {
-            const userId = req.user.id;
+            const userId = this.ensureAuth(req);
             const user = await userBusinessProfileById(userId);
             if (!user) return this.error(HTTP_STATUS.NOT_FOUND, RESPONSE_MESSAGES.USER.NOT_FOUND);
             return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.FETCHED, user);
@@ -41,8 +41,9 @@ class BusinessController extends Controller {
     // POST /vendor/business/profile/create
     async createProfile(req) {
         try {
-            const body = await this._prepareProfileBody(req);
-            const userId = req.user.id;
+            // const body = await this._prepareProfileBody(req);
+            const body = req.payload;
+            const userId = this.ensureAuth(req);
             const existingProfile = await getBusinessByUserId(userId);
             if (existingProfile) return this.error(HTTP_STATUS.ALREADY_EXIST, RESPONSE_MESSAGES.VENDOR.PROFILE_ALREADY_EXISTS);
             const result = await BusinessService.syncBusinessProfile(userId, body);
@@ -57,8 +58,9 @@ class BusinessController extends Controller {
     // PATCH /vendor/business/profile/update/:id
     async updateProfile(req) {
         try {
-            const body = await this._prepareProfileBody(req);
-            const result = await BusinessService.syncBusinessProfile(req.user.id, body);
+            const body = req.payload;
+            const userId = this.ensureAuth(req);
+            const result = await BusinessService.syncBusinessProfile(userId, body);
             if (!result) return this.error(HTTP_STATUS.NOT_FOUND, RESPONSE_MESSAGES.VENDOR.NOT_FOUND);
             if (result.email) await BusinessEvents.emitAsync(NOTIFICATION.KEY.BUSINESS.PROFILE_UPDATED, { identifier: result.email, details: result });
             return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.PROFILE_UPDATED, result);
@@ -72,9 +74,10 @@ class BusinessController extends Controller {
     // PATCH /vendor/business/profile/activate/:id
     async updateBusinessProfileStatus(req, { params }) {
         try {
+            const userId = this.ensureAuth(req);
             const { status } = req.payload;
             if (![STATUS.ACTIVE, STATUS.INACTIVE].includes(status)) return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.VENDOR.INVALID_STATUS);
-            const result = await BusinessService.updateBusinessStatus(req.user.id, params?.id, status);
+            const result = await BusinessService.updateBusinessStatus(userId, params?.id, status);
             if (!result) return this.error(HTTP_STATUS.NOT_FOUND, RESPONSE_MESSAGES.VENDOR.NOT_FOUND);
             const statusType = result?.businessProfile?.status === STATUS.ACTIVE ? NOTIFICATION.KEY.BUSINESS.PROFILE_ACTIVATED : NOTIFICATION.KEY.BUSINESS.PROFILE_DEACTIVATED;
             if (statusType && result.email) {
@@ -90,7 +93,8 @@ class BusinessController extends Controller {
     // DELETE /vendor/business/profile/delete/:id
     async deleteProfile(req, { params }) {
         try {
-            const result = await BusinessService.removeBusinessProfile(req.user.id, params?.id);
+            const userId = this.ensureAuth(req);
+            const result = await BusinessService.removeBusinessProfile(userId, params?.id);
             if (!result) return this.error(HTTP_STATUS.NOT_FOUND, RESPONSE_MESSAGES.VENDOR.NOT_FOUND);
             if (result.email) await BusinessEvents.emitAsync(NOTIFICATION.KEY.BUSINESS.PROFILE_DELETED, { identifier: result.email, details: result });
             return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.PROFILE_DELETED);
@@ -105,7 +109,7 @@ class BusinessController extends Controller {
         try {
             const body = req.payload;
             const businessId = params.id;
-            const userId = req.user.id;
+            const userId = this.ensureAuth(req);
             const isOperating = body.isOperating === true || body.isOperating === 'true';
             const result = await BusinessService.toggleOperatingStatus(userId, isOperating, businessId);
             if (!result) return this.error(HTTP_STATUS.NOT_FOUND, RESPONSE_MESSAGES.VENDOR.NOT_FOUND);

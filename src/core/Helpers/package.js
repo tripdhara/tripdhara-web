@@ -11,7 +11,7 @@ import AppError from '@/core/Helpers/AppError.js';
 import { notifyIndexNow } from './indexNow.js';
 import { getLocationPoint } from './addressHelper.js';
 // import { getLogger } from '@/core/Lib/logger.js';
-import { getPackageBy, getBusinessByUserId } from './queryHelpers.js';
+import { getPackageBy, getBusinessByUserId, getCancellationPoliciesBy } from './queryHelpers.js';
 import Review from '../Models/Review.js';
 import Wishlist from '@/core/Models/Wishlist.js';
 import mongoose from 'mongoose';
@@ -114,6 +114,20 @@ export async function item(userId, category, payload, itemId = null) {
 
     if (payload.photos) payload.photos = payload.photos.map(p => p.url ? p : { url: p });
 
+    // 5. Apply Pre-save Formatting
+    if (payload.policies?.cancellationPolicy) {
+        const ids = payload.policies.cancellationPolicy;
+        if (ids.some(id => !mongoose.Types.ObjectId.isValid(id))) throw AppError.badRequest(RESPONSE_MESSAGES.VALIDATION.INVALID_ID);
+        const policyDocs = await getCancellationPoliciesBy({ _id: { $in: ids }, isActive: true, deletedAt: null }, 'name slug description summary', null, { sortOrder: 1 });
+        payload.policies.cancellationPolicy = policyDocs.map(p => ({
+            id: p._id,
+            name: p.name,
+            slug: p.slug,
+            description: p.description,
+            summary: p.summary
+        }));
+    }
+
     let itemDoc;
 
     if (itemId) {
@@ -130,7 +144,6 @@ export async function item(userId, category, payload, itemId = null) {
         pkg[schemaKey].push(itemDoc);
     }
 
-    // 5. Apply Pre-save Formatting
     if (itemDoc.title) itemDoc.slug = slugify(itemDoc.title);
     if (itemDoc.location) mapToGeoJSON(itemDoc.location);
     if (itemDoc.details && itemDoc.details.startPoint) mapToGeoJSON(itemDoc.details.startPoint);

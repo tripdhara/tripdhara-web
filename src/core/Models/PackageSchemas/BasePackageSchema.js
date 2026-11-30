@@ -18,10 +18,18 @@ export const PointLocation = {
     }
 };
 
+const PackageCancellationPolicySchema = new mongoose.Schema({
+    id: { type: mongoose.Schema.Types.ObjectId, ref: 'CancellationPolicy', default: DEFAULTS.NULL },
+    name: { type: String, trim: DEFAULTS.TRUE, default: DEFAULTS.NULL },
+    slug: { type: String, trim: DEFAULTS.TRUE, default: DEFAULTS.NULL },
+    description: { type: String, trim: DEFAULTS.TRUE, default: DEFAULTS.NULL },
+    summary: { type: String, trim: DEFAULTS.TRUE, default: DEFAULTS.NULL }
+}, { _id: DEFAULTS.FALSE });
+
 // Policy:
 const CommonPolicies = {
-    cancellationPolicyId: { type: mongoose.Schema.Types.ObjectId, ref: 'CancellationPolicy', default: DEFAULTS.NULL },
-    cancellationPolicy: { type: String, default: DEFAULTS.NULL },
+    cancellationPolicy: { type: [PackageCancellationPolicySchema], default: DEFAULTS.NULL },
+    customCancellationPolicy: { type: String, default: DEFAULTS.NULL },
     instructions: { type: String, default: DEFAULTS.NULL }
 };
 

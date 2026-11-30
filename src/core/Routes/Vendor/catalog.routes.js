@@ -1,5 +1,6 @@
 import PackageController from '@/core/Controllers/Vendor/PackageController.js';
 import CategoryController from '@/core/Controllers/Vendor/CategoryController.js';
+import PolicyController from '@/core/Controllers/Vendor/PolicyController';
 import Router from '@/core/Routes/Router.js';
 import { wrap } from '@/core/Routes/helpers.js';
 import { schemas } from '@/core/Helpers/validation.js';
@@ -23,6 +24,9 @@ export default [
             { method: ['POST', 'PUT', 'DELETE'], path: '/delete-item', schema: schemas.packageMutation, handler: wrap(() => PackageController, 'removePackageItem') },
         ]),
 
+    ]),
+    ...Router.group({ prefix: '/policy' }, [
+        { method: 'GET', path: '/cancellation', handler: wrap(() => PolicyController, 'getCancellationPolicy') },
     ]),
     ...Router.group({ prefix: '/category' }, [
         { method: 'GET', path: '/', handler: wrap(() => CategoryController, 'getCategories') },

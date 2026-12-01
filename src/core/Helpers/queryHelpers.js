@@ -42,9 +42,7 @@ const ensurePopulatePathInSelect = (select, populate) => {
 
     let selectStr = select;
     const paths = Array.isArray(populate) ? populate.map(p => (typeof p === 'string' ? p : p?.path)).filter(Boolean) : [typeof populate === 'string' ? populate : populate?.path].filter(Boolean);
-    for (const p of paths) {
-        if (!selectStr.split(/\s+/).includes(p)) selectStr = `${selectStr} ${p}`;
-    }
+    for (const p of paths) if (!selectStr.split(/\s+/).includes(p)) selectStr = `${selectStr} ${p}`;
     return selectStr;
 };
 
@@ -100,17 +98,17 @@ export const getBy = async (Model, conditions, select = '', populate = null, opt
  * @param {Object} [options={}] - Options like { skip, limit, session, lean: true }
  * @returns {Promise<Array>} - Array of documents
  */
-export const getManyBy = async (Model, conditions = {}, select = '', populate = null, sort = null, options = {}) => {
+export const getManyBy = async (Model, conditions = {}, select = '', populate = null, options = {}, sort = null) => {
     if (!Model || typeof Model.find !== 'function') return [];
     let query = Model.find(conditions);
     if (!query) return [];
     if (select && typeof query?.select === 'function') query = query.select(ensurePopulatePathInSelect(select, populate)) || query;
     if (populate && typeof query?.populate === 'function') query = query.populate(populate) || query;
-    if (sort && typeof query?.sort === 'function') query = query.sort(sort) || query;
     if (options.skip !== undefined && typeof query?.skip === 'function') query = query.skip(Number(options.skip)) || query;
     if (options.limit !== undefined && typeof query?.limit === 'function') query = query.limit(Number(options.limit)) || query;
     if (options.session && typeof query?.session === 'function') query = query.session(options.session) || query;
     if (options.lean !== false && typeof query?.lean === 'function') query = query.lean() || query;
+    if (sort && typeof query?.sort === 'function') query = query.sort(sort) || query;
     if (typeof query?.exec === 'function') return await query.exec();
     return await query;
 };
@@ -131,41 +129,52 @@ export const countBy = async (Model, conditions = {}, options = {}) => {
     return await query;
 };
 
-// =========================================================================
-// MODEL SPECIFIC WRAPPERS (User, Vendor, Booking, Package, etc.)
-// =========================================================================
 
 /**
- * Fetch a User record by custom conditions.
+ * Generic helper to update a single document by ID with optional session and lean.
  */
+export const updateById = async (Model, id, updateData, options = {}) => {
+    if (!id || !Model || typeof Model.findByIdAndUpdate !== 'function') return null;
+    let query = Model.findByIdAndUpdate(id, updateData, { returnDocument: 'after', ...options });
+    if (!query) return null;
+    if (options.session && typeof query?.session === 'function') query = query.session(options.session) || query;
+    if (options.lean !== false && typeof query?.lean === 'function') query = query.lean() || query;
+    if (typeof query?.exec === 'function') return await query.exec();
+    return await query;
+};
+
+/**
+ * Generic helper to delete a single document by ID with optional session.
+ */
+export const deleteById = async (Model, id, options = {}) => {
+    if (!id || !Model || typeof Model.findByIdAndDelete !== 'function') return null;
+    let query = Model.findByIdAndDelete(id, options);
+    if (!query) return null;
+    if (options.session && typeof query?.session === 'function') query = query.session(options.session) || query;
+    if (typeof query?.exec === 'function') return await query.exec();
+    return await query;
+};
+
+// ========================================================================= //
+//                              User Model                                   //
+// ========================================================================= //
+
 export const getUserBy = async (conditions, select = '', populate = null, options = {}) => {
     return await getBy(User, conditions, select, populate, options);
 };
 
-/**
- * Fetch a User record by ID.
- */
+export const getUsersBy = async (conditions = {}, select = '', populate = null, options = {}) => {
+    return await getManyBy(User, conditions, select, populate, options);
+};
+
 export const getUserById = async (id, select = '', populate = null, options = {}) => {
     return await getById(User, id, select, populate, options);
 };
 
-/**
- * Fetch multiple User records by custom conditions.
- */
-export const getUsersBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
-    return await getManyBy(User, conditions, select, populate, sort, options);
-};
+// ========================================================================= //
+//                              Vendor Model                                 //
+// ========================================================================= //
 
-/**
- * Count User records by custom conditions.
- */
-export const countUsersBy = async (conditions = {}, options = {}) => {
-    return await countBy(User, conditions, options);
-};
-
-/**
- * Fetch a Vendor (Business) record by custom conditions.
- */
 export const getBusinessBy = async (conditions, select = '', populate = null, options = {}) => {
     const vendor = await getBy(Vendor, conditions, select, populate, options);
     if (vendor && vendor._id && mongoose.Types.ObjectId.isValid(vendor._id)) {
@@ -181,142 +190,127 @@ export const getBusinessBy = async (conditions, select = '', populate = null, op
     return vendor;
 };
 
-/**
- * Fetch a Vendor (Business) record by its Vendor ID.
- */
 export const getBusinessById = async (id, select = '', populate = null, options = {}) => {
     return await getById(Vendor, id, select, populate, options);
 };
 
-/**
- * Fetch a Vendor (Business) record by User ID.
- */
 export const getBusinessByUserId = async (userId, select = '', populate = { path: 'user' }, options = {}) => {
     return await getBusinessBy({ user: userId, deletedAt: null }, select, populate, options);
 };
 
-/**
- * Fetch a Vendor (Business) record by both its Vendor ID and User ID.
- */
 export const getBusinessByIdAndUserId = async (id, userId, select = '', populate = { path: 'user' }, options = {}) => {
     return await getBusinessBy({ _id: id, user: userId, deletedAt: null }, select, populate, options);
 };
 
-/**
- * Fetch multiple Vendor records by custom conditions.
- */
-export const getVendorsBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
-    return await getManyBy(Vendor, conditions, select, populate, sort, options);
+export const getVendorsBy = async (conditions = {}, select = '', populate = null, options = {}) => {
+    return await getManyBy(Vendor, conditions, select, populate, options);
 };
 
-/**
- * Count Vendor records by custom conditions.
- */
-export const countVendorsBy = async (conditions = {}, options = {}) => {
-    return await countBy(Vendor, conditions, options);
+
+export const getVendorDocumentsBy = async (conditions = {}, select = '', populate = null, options = {}) => {
+    return await getManyBy(VendorDocument, conditions, select, populate, options);
 };
 
-/**
- * Fetch VendorDocument records by custom conditions.
- */
-export const getVendorDocumentsBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
-    return await getManyBy(VendorDocument, conditions, select, populate, sort, options);
-};
+// ========================================================================= //
+//                              VendorDocument Model                         //
+// ========================================================================= //
 
-/**
- * Fetch a single VendorDocument record by ID.
- */
 export const getVendorDocumentById = async (id, select = '', populate = null, options = {}) => {
     return await getById(VendorDocument, id, select, populate, options);
 };
 
-/**
- * Fetch a single VendorDocument record by custom conditions.
- */
 export const getVendorDocumentBy = async (conditions, select = '', populate = null, options = {}) => {
-    return await getBy(VendorDocument, conditions, select, populate, options);
+    return await getManyBy(VendorDocument, conditions, select, populate, options);
 };
 
-/**
- * Fetch VendorClosure records by custom conditions.
- */
-export const getVendorClosuresBy = async (conditions = {}, select = '', populate = null, sort = { startDate: 1 }, options = {}) => {
-    return await getManyBy(VendorClosure, conditions, select, populate, sort, options);
+export const getVendorDocumentsByUserId = async (userId, select = '', populate = null, options = {}) => {
+    return await getVendorDocumentsBy({ user: userId, deletedAt: null }, select, populate, options);
 };
 
-/**
- * Fetch a single VendorClosure record by custom conditions.
- */
-export const getVendorClosureBy = async (conditions, select = '', populate = null, options = {}) => {
-    return await getBy(VendorClosure, conditions, select, populate, options);
+export const getVendorDocumentsByBusinessId = async (businessId, select = '', populate = null, options = {}) => {
+    return await getVendorDocumentsBy({ vendor: businessId, deletedAt: null }, select, populate, options);
 };
 
-/**
- * Fetch a single VendorClosure record by ID.
- */
+// ========================================================================= //
+//                              VendorClosure Model                          //
+// ========================================================================= //
+
 export const getVendorClosureById = async (id, select = '', populate = null, options = {}) => {
     return await getById(VendorClosure, id, select, populate, options);
 };
 
-/**
- * Fetch a Booking record by custom conditions.
- */
-export const getBookingBy = async (conditions, select = '', populate = null, options = {}) => {
-    return await getBy(Booking, conditions, select, populate, options);
+export const getVendorClosureBy = async (conditions, select = '', populate = null, options = {}) => {
+    return await getBy(VendorClosure, conditions, select, populate, options);
 };
 
-/**
- * Fetch a Booking record by ID.
- */
+export const getVendorClosuresBy = async (conditions = {}, select = '', populate = null, sort = { startDate: 1 }, options = {}) => {
+    return await getManyBy(VendorClosure, conditions, select, populate, sort, options);
+};
+
+export const getVendorClosuresByBusinessId = async (businessId, select = '', populate = null, options = {}) => {
+    return await getVendorClosuresBy({ vendor: businessId, deletedAt: null }, select, populate, options);
+};
+
+export const getVendorClosuresByUserId = async (userId, select = '', populate = null, options = {}) => {
+    return await getVendorClosuresBy({ user: userId, deletedAt: null }, select, populate, options);
+};
+
+// ========================================================================= //
+//                              Booking Model                                //
+// ========================================================================= //
+
 export const getBookingById = async (id, select = '', populate = null, options = {}) => {
     return await getById(Booking, id, select, populate, options);
 };
 
-/**
- * Fetch multiple Booking records by custom conditions.
- */
-export const getBookingsBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
-    return await getManyBy(Booking, conditions, select, populate, sort, options);
+export const getBookingBy = async (conditions, select = '', populate = null, options = {}) => {
+    return await getBy(Booking, conditions, select, populate, options);
 };
 
-/**
- * Count Booking records by custom conditions.
- */
+export const getBookingsBy = async (conditions = {}, select = '', populate = null, options = {}) => {
+    return await getManyBy(Booking, conditions, select, populate, options);
+};
+
+export const getBookingsByBusinessId = async (businessId, select = '', populate = null, options = {}) => {
+    return await getManyBy(Booking, { vendor: businessId, deletedAt: null }, select, populate, options);
+};
+
+export const getBookingsByUserId = async (userId, select = '', populate = null, options = {}) => {
+    return await getManyBy(Booking, { user: userId, deletedAt: null }, select, populate, options);
+};
+
 export const countBookingsBy = async (conditions = {}, options = {}) => {
     return await countBy(Booking, conditions, options);
 };
 
-/**
- * Fetch a Package record by custom conditions.
- */
-export const getPackageBy = async (conditions, select = '', populate = null, options = {}) => {
-    return await getBy(Package, conditions, select, populate, options);
-};
+// ========================================================================= //
+//                              Package Model                                //
+// ========================================================================= //
 
-/**
- * Fetch a Package record by ID.
- */
 export const getPackageById = async (id, select = '', populate = null, options = {}) => {
     return await getById(Package, id, select, populate, options);
 };
 
-/**
- * Fetch multiple Package records by custom conditions.
- */
-export const getPackagesBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
-    return await getManyBy(Package, conditions, select, populate, sort, options);
+export const getPackageBy = async (conditions, select = '', populate = null, options = {}) => {
+    return await getBy(Package, conditions, select, populate, options);
 };
 
-/**
- * Count Package records by custom conditions.
- */
+export const getPackagesBy = async (conditions = {}, select = '', populate = null, options = {}) => {
+    return await getManyBy(Package, conditions, select, populate, options);
+};
+
+export const getPackageByUserId = async (userId, select = '', populate = null, options = {}) => {
+    return await getPackageBy({ user: userId, deletedAt: null }, select, populate, options);
+};
+
+export const getPackageByBusinessId = async (businessId, select = '', populate = null, options = {}) => {
+    return await getPackageBy({ vendor: businessId, deletedAt: null }, select, populate, options);
+};
+
 export const countPackagesBy = async (conditions = {}, options = {}) => {
     return await countBy(Package, conditions, options);
 };
 
-/**
- * Fetch a specific package item (subdocument) by its ID.
- */
 export const getPackageItemById = async (itemId, populate = null) => {
     const pkg = await getPackageBy({
         $or: Object.values(SCHEMA_KEYS).map(key => ({ [`${key}._id`]: itemId }))
@@ -344,112 +338,68 @@ export const getPackageItemById = async (itemId, populate = null) => {
     return null;
 };
 
-/**
- * Fetch multiple Category records by custom conditions.
- */
-export const getCategoriesBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
-    return await getManyBy(Category, conditions, select, populate, sort, options);
-};
+// ========================================================================= //
+//                              Category Model                               //
+// ========================================================================= //
 
-/**
- * Fetch a Category record by custom conditions.
- */
 export const getCategoryBy = async (conditions, select = '', populate = null, options = {}) => {
     return await getBy(Category, conditions, select, populate, options);
 };
 
-/**
- * Fetch a Category record by ID.
- */
 export const getCategoryById = async (id, select = '', populate = null, options = {}) => {
     return await getById(Category, id, select, populate, options);
 };
 
-/**
- * Fetch a Category record by Slug.
- */
 export const getCategoryBySlug = async (slug, select = '', populate = null, options = {}) => {
-    if (!slug) return null;
-    return await getCategoryBy({ slug: (slug || '').toLowerCase() }, select, populate, options);
+    return await getCategoryBy({ slug: slug.toLowerCase() }, select, populate, options);
 };
 
-/**
- * Count Category records by custom conditions.
- */
+export const getCategoriesBy = async (conditions = {}, select = '', populate = null, options = {}) => {
+    return await getManyBy(Category, conditions, select, populate, options);
+};
+
 export const countCategoriesBy = async (conditions = {}, options = {}) => {
     return await countBy(Category, conditions, options);
 };
 
-/**
- * Fetch multiple CategoryDocument records by custom conditions.
- */
-export const getCategoryDocumentsBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
-    return await getManyBy(CategoryDocument, conditions, select, populate, sort, options);
-};
+// ========================================================================= //
+//                          CategoryDocument Model                           //
+// ========================================================================= //
 
-/**
- * Fetch a CategoryDocument record by custom conditions.
- */
 export const getCategoryDocumentBy = async (conditions, select = '', populate = null, options = {}) => {
     return await getBy(CategoryDocument, conditions, select, populate, options);
 };
 
-/**
- * Fetch a CategoryDocument record by ID.
- */
 export const getCategoryDocumentById = async (id, select = '', populate = null, options = {}) => {
     return await getById(CategoryDocument, id, select, populate, options);
 };
 
-/**
- * Fetch Review records by custom conditions.
- */
-export const getReviewsBy = async (conditions = {}, select = '', populate = null, sort = { createdAt: -1 }, options = {}) => {
-    return await getManyBy(Review, conditions, select, populate, sort, options);
+export const getCategoryDocumentsBy = async (conditions = {}, select = '', populate = null, options = {}) => {
+    return await getManyBy(CategoryDocument, conditions, select, populate, options);
 };
 
-/**
- * Fetch a single Review record by custom conditions.
- */
-export const getReviewBy = async (conditions, select = '', populate = null, options = {}) => {
-    return await getBy(Review, conditions, select, populate, options);
-};
+// ========================================================================= //
+//                               Review Model                                //
+// ========================================================================= //
 
-/**
- * Fetch a single Review record by ID.
- */
 export const getReviewById = async (id, select = '', populate = null, options = {}) => {
     return await getById(Review, id, select, populate, options);
 };
 
-/**
- * Count Review records by custom conditions.
- */
-export const countReviewsBy = async (conditions = {}, options = {}) => {
-    return await countBy(Review, conditions, options);
+export const getReviewsBy = async (conditions = {}, select = '', populate = null, sort = { createdAt: -1 }, options = {}) => {
+    return await getManyBy(Review, conditions, select, populate, sort, options);
 };
 
-/**
- * Fetch visible Review records for a specific package item ID.
- */
-export const getReviewsByItemId = async (itemId, populate = [{ path: 'user', select: 'name profileImage' }, { path: 'vendor', select: 'ownerName businessName profileImage' }]) => {
-    if (!itemId) return [];
-    let queryId = itemId;
-    try {
-        if (typeof itemId === 'string' && itemId.length === 24) {
-            queryId = new mongoose.Types.ObjectId(itemId);
-        }
-    } catch (e) {
-        getLogger().warn({ err: e, itemId }, '[queryHelpers:getReviewsByItemId] Failed to cast itemId to ObjectId');
-    }
+export const getReviewBy = async (conditions, select = '', populate = null, options = {}) => {
+    return await getBy(Review, conditions, select, populate, options);
+};
 
-    return await getReviewsBy({
-        $or: [
-            { 'item.itemId': queryId },
-            { 'item.itemId': itemId.toString() }
-        ],
-        isVisible: true
-    }, '', populate);
+export const getReviewsByItemId = async (itemId, populate = [{ path: 'user', select: 'name profileImage' }, { path: 'vendor', select: 'ownerName businessName profileImage' }]) => {
+    return await getReviewsBy({ $or: [{ 'item.itemId': itemId.toString() }], isVisible: true }, '', populate);
+};
+
+export const countReviewsBy = async (conditions = {}, options = {}) => {
+    return await countBy(Review, conditions, options);
 };
 
 /**
@@ -497,8 +447,8 @@ export const getPolicyById = async (id, select = '', populate = null, options = 
 /**
  * Fetch multiple Policy records by custom conditions.
  */
-export const getPoliciesBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
-    return await getManyBy(Policy, conditions, select, populate, sort, options);
+export const getPoliciesBy = async (conditions = {}, select = '', populate = null, options = {}) => {
+    return await getManyBy(Policy, conditions, select, populate, options);
 };
 
 /**
@@ -616,8 +566,8 @@ export const getInventoryById = async (id, select = '', populate = null, options
 /**
  * Fetch multiple Inventory records by custom conditions.
  */
-export const getInventoriesBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
-    return await getManyBy(Inventory, conditions, select, populate, sort, options);
+export const getInventoriesBy = async (conditions = {}, select = '', populate = null, options = {}) => {
+    return await getManyBy(Inventory, conditions, select, populate, options);
 };
 
 /**
@@ -637,8 +587,8 @@ export const getSettingById = async (id, select = '', populate = null, options =
 /**
  * Fetch multiple Setting records by custom conditions.
  */
-export const getSettingsBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
-    return await getManyBy(Setting, conditions, select, populate, sort, options);
+export const getSettingsBy = async (conditions = {}, select = '', populate = null, options = {}) => {
+    return await getManyBy(Setting, conditions, select, populate, options);
 };
 
 /**
@@ -679,8 +629,8 @@ export const getDisputeMessageBy = async (conditions, select = '', populate = nu
 /**
  * Fetch multiple Dispute Message records by custom conditions.
  */
-export const getDisputeMessagesBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
-    return await getManyBy(Message, conditions, select, populate, sort, options);
+export const getDisputeMessagesBy = async (conditions = {}, select = '', populate = null, options = {}) => {
+    return await getManyBy(Message, conditions, select, populate, options);
 };
 
 /**
@@ -700,8 +650,8 @@ export const getWishlistById = async (id, select = '', populate = null, options 
 /**
  * Fetch multiple Wishlist records by custom conditions.
  */
-export const getWishlistsBy = async (conditions = {}, select = '', populate = null, sort = null, options = {}) => {
-    return await getManyBy(Wishlist, conditions, select, populate, sort, options);
+export const getWishlistsBy = async (conditions = {}, select = '', populate = null, options = {}) => {
+    return await getManyBy(Wishlist, conditions, select, populate, options);
 };
 
 /**
@@ -942,31 +892,6 @@ export const countSearchLogsBy = async (conditions = {}, options = {}) => {
     return await countBy(SearchLog, conditions, options);
 };
 
-/**
- * Generic helper to update a single document by ID with optional session and lean.
- */
-export const updateById = async (Model, id, updateData, options = {}) => {
-    if (!id || !Model || typeof Model.findByIdAndUpdate !== 'function') return null;
-    let query = Model.findByIdAndUpdate(id, updateData, { returnDocument: 'after', ...options });
-    if (!query) return null;
-    if (options.session && typeof query?.session === 'function') query = query.session(options.session) || query;
-    if (options.lean !== false && typeof query?.lean === 'function') query = query.lean() || query;
-    if (typeof query?.exec === 'function') return await query.exec();
-    return await query;
-};
-
-/**
- * Generic helper to delete a single document by ID with optional session.
- */
-export const deleteById = async (Model, id, options = {}) => {
-    if (!id || !Model || typeof Model.findByIdAndDelete !== 'function') return null;
-    let query = Model.findByIdAndDelete(id, options);
-    if (!query) return null;
-    if (options.session && typeof query?.session === 'function') query = query.session(options.session) || query;
-    if (typeof query?.exec === 'function') return await query.exec();
-    return await query;
-};
-
 export default {
     getById,
     getBy,
@@ -978,14 +903,12 @@ export default {
     getUserBy,
     getUserById,
     getUsersBy,
-    countUsersBy,
     // Vendor
     getBusinessBy,
     getBusinessById,
     getBusinessByUserId,
     getBusinessByIdAndUserId,
     getVendorsBy,
-    countVendorsBy,
     getVendorDocumentsBy,
     getVendorDocumentById,
     getVendorDocumentBy,

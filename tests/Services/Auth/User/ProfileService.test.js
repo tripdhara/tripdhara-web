@@ -115,7 +115,14 @@ describe('Auth User ProfileService', () => {
         });
         mockNotificationService.getUnreadCount.mockResolvedValue(12);
         mockQueryHelpers.getPackageBy.mockResolvedValue({
-            homestay: [{ _id: 'p1', isActive: true }, { _id: 'p2', isActive: false }]
+            homestay: [
+                { _id: 'p1', isActive: true, deletedAt: null },
+                { _id: 'p2', isActive: false, deletedAt: null },
+                { _id: 'p3', isActive: true, deletedAt: '2026-11-10T00:00:00.000Z' }
+            ],
+            hotel: [
+                { _id: 'h1', isActive: true, deletedAt: '2026-11-10T00:00:00.000Z' }
+            ]
         });
         mockQueryHelpers.getVendorDocumentsBy.mockResolvedValue([
             {
@@ -177,6 +184,9 @@ describe('Auth User ProfileService', () => {
             withdrawn_amount: 882,
             earnings: 1000
         });
+        expect(result.vendor.packages.homestay).toBe(true);
+        expect(result.vendor.packages.hotel).toBe(false);
+        expect(result.vendor.package_summary).toEqual({ total_items: 2, active_items: 1 });
         expect(result.vendor.rating).toEqual({ average: 4.5, count: 2 });
         expect(result.vendor.disputes).toEqual({ open: 1, resolved: 1 });
         expect(result.vendor.onboarding.isReadyToAcceptBookings).toBe(false);

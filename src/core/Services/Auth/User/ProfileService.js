@@ -34,7 +34,7 @@ const PROFILE_PACKAGE_CATEGORIES = [
     'customTrip'
 ];
 
-const PACKAGE_STATUS_PROJECTION = PROFILE_PACKAGE_CATEGORIES.map(k => `${k}._id ${k}.isActive`).join(' ');
+const PACKAGE_STATUS_PROJECTION = PROFILE_PACKAGE_CATEGORIES.map(k => `${k}._id ${k}.isActive ${k}.deletedAt`).join(' ');
 const CHECK_PROFILE_CACHE_TTL_SECONDS = 60;
 
 const normalizeDocStatus = (status) => (status === 'approved' ? VERIFICATION_STATUS.VERIFIED : status);
@@ -310,7 +310,7 @@ class ProfileService {
         let active_items = 0;
 
         for (const key of PROFILE_PACKAGE_CATEGORIES) {
-            const items = pkg?.[key] || [];
+            const items = (pkg?.[key] || []).filter(item => !item.deletedAt);
             packages[key] = items.length > 0;
             total_items += items.length;
             active_items += items.filter(item => item.isActive !== false).length;
@@ -403,6 +403,7 @@ class ProfileService {
                     business.isApproved &&
                     isBusinessActive &&
                     !isOnClosure &&
+                    hasCategory &&
                     business_document &&
                     hasAllMandatoryVerified &&
                     bank_details &&

@@ -6,7 +6,7 @@ import Dispute from '@/core/Models/Dispute.js';
 import { BaseAuthService, UserAuthService } from '@/core/Services/Auth/index.js';
 import { HTTP_STATUS, RESPONSE_MESSAGES, STATUS, BOOKING_STATUS, PAYMENT_STATUS, PAYOUT_STATUS } from '@/core/Constants/index.js';
 import { uploadToCloudinary } from '@/core/Helpers/cloudinary.js';
-import { businessPayload, getBusinessById, getBusinessByUserId, getPackageBy, getUserById, getVendorDocumentsBy, updateById, itemsFormate, transformAuthResponse, userAuthResponse, itemBusinessPayload, getVendorDocumentsByUserId } from '@/core/Helpers/index.js';
+import { businessPayload, getBusinessById, getBusinessByUserId, getPackageBy, getUserById, getVendorDocumentsBy, updateById, itemsFormate, transformAuthResponse, userAuthResponse, itemBusinessPayload, getVendorDocumentsByUserId, getBookingsBy, getReviewsBy, getDisputesBy } from '@/core/Helpers/index.js';
 import Controller from '@/core/Controllers/Controller.js';
 import UserEvents from '@/core/Events/UserEvents.js';
 
@@ -196,21 +196,22 @@ class ProfileController extends Controller {
         try {
             const userId = this.ensureAuth(req);
             const packageProjection = 'homestay._id homestay.isActive hotel._id hotel.isActive camping._id camping.isActive trekking._id trekking.isActive rafting._id rafting.isActive bungeeJumping._id bungeeJumping.isActive vehicleRental._id vehicleRental.isActive chardhamTour._id chardhamTour.isActive customTrip._id customTrip.isActive';
-            const [user, vendor, categoryDocuments, pkg, unreadCount] = await Promise.all([
+            const [user, business, unreadCount] = await Promise.all([
                 getUserById(userId, 'isVerified status isVendorVerified'),
                 getBusinessByUserId(userId, 'isOperating isApproved status trustBadge category bankDetails documents address businessName ownerName rating', null),
-                getVendorDocumentsBy({ user: userId }, 'category_slug document_slug url issue_date expiry_date status rejection_reason'),
-                getPackageBy({ user: userId }, packageProjection),
                 NotificationService.getUnreadCount(userId).catch(() => 0)
             ]);
 
-            const [bookings, reviews, disputesList] = await Promise.all([
-                getBookingsBy({ vendor: vendor._id }, 'status startDate endDate paymentStatus pricing.total payout.amount payout.status verification.endVerifiedAt'),
-                getReviewsBy({ vendor: vendor._id, isVisible: true }, 'rating'),
-                getDisputesBy({ vendor: vendor._id }, 'status')
-            ]);
-
-            if (!user) return this.error(HTTP_STATUS.NOT_FOUND, RESPONSE_MESSAGES.USER.NOT_FOUND);
+            const businessId = business._id.toString();
+            if (businessId) {
+                const [pkg, categoryDocuments, bookings, reviews, disputesList] = await Promise.all([
+                    getPackageBy({ vendor: businessId }, packageProjection),
+                    getVendorDocumentsBy({ vendor: businessId }, 'category_slug document_slug url issue_date expiry_date status rejection_reason'),
+                    getBookingsBy({ vendor: businessId }, 'status startDate endDate paymentStatus pricing.total payout.amount payout.status verification.endVerifiedAt'),
+                    getReviewsBy({ vendor: businessId, isVisible: true }, 'rating'),
+                    getDisputesBy({ vendor: businessId }, 'status')
+                ]);
+            }
 
             let vendorData = null;
 

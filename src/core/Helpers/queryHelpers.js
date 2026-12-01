@@ -33,126 +33,77 @@ import {
 } from '@/core/Models/index.js';
 import { SCHEMA_KEYS, CATEGORY_MAP } from '@/core/Constants/categories.js';
 
-/**
- * Helper to ensure populated paths are included in explicit string projections.
- */
 const ensurePopulatePathInSelect = (select, populate) => {
-    if (!select || typeof select !== 'string') return select;
-    if (!populate) return select;
+    if (!select || !populate) return select;
 
-    let selectStr = select;
-    const paths = Array.isArray(populate) ? populate.map(p => (typeof p === 'string' ? p : p?.path)).filter(Boolean) : [typeof populate === 'string' ? populate : populate?.path].filter(Boolean);
-    for (const p of paths) if (!selectStr.split(/\s+/).includes(p)) selectStr = `${selectStr} ${p}`;
-    return selectStr;
+    const list = Array.isArray(populate) ? populate : [populate];
+    const paths = list.map(p => (typeof p === 'string' ? p : p?.path)).filter(Boolean);
+    const selected = select.split(/\s+/);
+    const missing = paths.filter(p => !selected.includes(p));
+
+    return missing.length ? `${select} ${missing.join(' ')}` : select;
 };
 
-/**
- * Generic helper to fetch a single document by ID with projection, population, lean, and optional session.
- * @param {import('mongoose').Model} Model - The Mongoose model to query
- * @param {string|import('mongoose').Types.ObjectId} id - The document ID
- * @param {string|Object} select - Space-separated fields or projection object
- * @param {string|Object|Array} populate - Population options
- * @param {Object} [options={}] - Options like { session, lean: true }
- * @returns {Promise<Object|null>} - The document or null
- */
 export const getById = async (Model, id, select = '', populate = null, options = {}) => {
-    if (!id || !Model || typeof Model.findById !== 'function') return null;
+    if (!id) return null;
+    const { session, lean = true } = options || {};
     let query = Model.findById(id);
-    if (!query) return null;
-    if (select && typeof query?.select === 'function') query = query.select(ensurePopulatePathInSelect(select, populate)) || query;
-    if (populate && typeof query?.populate === 'function') query = query.populate(populate) || query;
-    if (options.session && typeof query?.session === 'function') query = query.session(options.session) || query;
-    if (options.lean !== false && typeof query?.lean === 'function') query = query.lean() || query;
-    if (typeof query?.exec === 'function') return await query.exec();
-    return await query;
+    if (select) query = query.select(ensurePopulatePathInSelect(select, populate));
+    if (populate) query = query.populate(populate);
+    if (session) query = query.session(session);
+    if (lean !== false) query = query.lean();
+
+    return await query.exec();
 };
 
-/**
- * Generic helper to fetch a single document by any custom conditions with projection, population, lean, and optional session.
- * @param {import('mongoose').Model} Model - The Mongoose model to query
- * @param {Object} conditions - Query criteria (e.g. { email: '...' })
- * @param {string|Object} select - Space-separated fields or projection object
- * @param {string|Object|Array} populate - Population options
- * @param {Object} [options={}] - Options like { session, lean: true }
- * @returns {Promise<Object|null>} - The document or null
- */
 export const getBy = async (Model, conditions, select = '', populate = null, options = {}) => {
-    if (!conditions || Object.keys(conditions).length === 0 || !Model || typeof Model.findOne !== 'function') return null;
+    if (!conditions || Object.keys(conditions).length === 0) return null;
+
+    const { session, lean = true } = options || {};
     let query = Model.findOne(conditions);
-    if (!query) return null;
-    if (select && typeof query?.select === 'function') query = query.select(ensurePopulatePathInSelect(select, populate)) || query;
-    if (populate && typeof query?.populate === 'function') query = query.populate(populate) || query;
-    if (options.session && typeof query?.session === 'function') query = query.session(options.session) || query;
-    if (options.lean !== false && typeof query?.lean === 'function') query = query.lean() || query;
-    if (typeof query?.exec === 'function') return await query.exec();
-    return await query;
+
+    if (select) query = query.select(ensurePopulatePathInSelect(select, populate));
+    if (populate) query = query.populate(populate);
+    if (session) query = query.session(session);
+    if (lean !== false) query = query.lean();
+
+    return await query.exec();
 };
 
-/**
- * Generic helper to fetch multiple documents by custom conditions with projection, population, lean, sorting, and optional session.
- * @param {import('mongoose').Model} Model - The Mongoose model to query
- * @param {Object} conditions - Query criteria (e.g. { status: 'active' })
- * @param {string|Object} select - Space-separated fields or projection object
- * @param {string|Object|Array} populate - Population options
- * @param {string|Object} sort - Sorting options (e.g. { createdAt: -1 })
- * @param {Object} [options={}] - Options like { skip, limit, session, lean: true }
- * @returns {Promise<Array>} - Array of documents
- */
-export const getManyBy = async (Model, conditions = {}, select = '', populate = null, options = {}, sort = null) => {
-    if (!Model || typeof Model.find !== 'function') return [];
+export const getManyBy = async (Model, conditions = {}, select = '', populate = null, options = {}) => {
+    const { skip, limit, session, lean = true } = options || {};
     let query = Model.find(conditions);
-    if (!query) return [];
-    if (select && typeof query?.select === 'function') query = query.select(ensurePopulatePathInSelect(select, populate)) || query;
-    if (populate && typeof query?.populate === 'function') query = query.populate(populate) || query;
-    if (options.skip !== undefined && typeof query?.skip === 'function') query = query.skip(Number(options.skip)) || query;
-    if (options.limit !== undefined && typeof query?.limit === 'function') query = query.limit(Number(options.limit)) || query;
-    if (options.session && typeof query?.session === 'function') query = query.session(options.session) || query;
-    if (options.lean !== false && typeof query?.lean === 'function') query = query.lean() || query;
-    if (sort && typeof query?.sort === 'function') query = query.sort(sort) || query;
-    if (typeof query?.exec === 'function') return await query.exec();
-    return await query;
+    if (select) query = query.select(ensurePopulatePathInSelect(select, populate));
+    if (populate) query = query.populate(populate);
+    if (skip) query = query.skip(Number(skip));
+    if (limit) query = query.limit(Number(limit));
+    if (session) query = query.session(session);
+    if (lean !== false) query = query.lean();
+    return await query.exec();
 };
 
-/**
- * Generic helper to count documents matching custom conditions with optional session.
- * @param {import('mongoose').Model} Model - The Mongoose model to query
- * @param {Object} conditions - Query criteria
- * @param {Object} [options={}] - Options like { session }
- * @returns {Promise<number>}
- */
 export const countBy = async (Model, conditions = {}, options = {}) => {
-    if (!Model || typeof Model.countDocuments !== 'function') return 0;
+    const { session } = options || {};
     let query = Model.countDocuments(conditions);
-    if (!query) return 0;
-    if (options.session && typeof query?.session === 'function') query = query.session(options.session) || query;
-    if (typeof query?.exec === 'function') return await query.exec();
-    return await query;
+    if (session) query = query.session(session);
+    return await query.exec();
 };
 
-
-/**
- * Generic helper to update a single document by ID with optional session and lean.
- */
 export const updateById = async (Model, id, updateData, options = {}) => {
-    if (!id || !Model || typeof Model.findByIdAndUpdate !== 'function') return null;
-    let query = Model.findByIdAndUpdate(id, updateData, { returnDocument: 'after', ...options });
-    if (!query) return null;
-    if (options.session && typeof query?.session === 'function') query = query.session(options.session) || query;
-    if (options.lean !== false && typeof query?.lean === 'function') query = query.lean() || query;
-    if (typeof query?.exec === 'function') return await query.exec();
-    return await query;
+    if (!id) return null;
+    const { session, lean = true, ...mongooseOptions } = options || {};
+    let query = Model.findByIdAndUpdate(id, updateData, { returnDocument: 'after', ...mongooseOptions });
+    if (session) query = query.session(session);
+    if (lean !== false) query = query.lean();
+    return await query.exec();
 };
 
-/**
- * Generic helper to delete a single document by ID with optional session.
- */
 export const deleteById = async (Model, id, options = {}) => {
-    if (!id || !Model || typeof Model.findByIdAndDelete !== 'function') return null;
-    let query = Model.findByIdAndDelete(id, options);
-    if (!query) return null;
-    if (options.session && typeof query?.session === 'function') query = query.session(options.session) || query;
-    if (typeof query?.exec === 'function') return await query.exec();
-    return await query;
+    if (!id) return null;
+    const { session, ...mongooseOptions } = options || {};
+    let query = Model.findByIdAndDelete(id, mongooseOptions);
+    if (session) query = query.session(session);
+    return await query.exec();
 };
 
 // ========================================================================= //
@@ -205,7 +156,6 @@ export const getBusinessByIdAndUserId = async (id, userId, select = '', populate
 export const getVendorsBy = async (conditions = {}, select = '', populate = null, options = {}) => {
     return await getManyBy(Vendor, conditions, select, populate, options);
 };
-
 
 export const getVendorDocumentsBy = async (conditions = {}, select = '', populate = null, options = {}) => {
     return await getManyBy(VendorDocument, conditions, select, populate, options);
@@ -1021,5 +971,13 @@ export default {
     countBannersBy,
     getSearchLogBy,
     getSearchLogsBy,
-    countSearchLogsBy
+    countSearchLogsBy,
+    getVendorDocumentsByUserId,
+    getVendorDocumentsByBusinessId,
+    getVendorClosuresByBusinessId,
+    getVendorClosuresByUserId,
+    getBookingsByBusinessId,
+    getBookingsByUserId,
+    getPackageByUserId,
+    getPackageByBusinessId
 };

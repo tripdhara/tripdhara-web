@@ -1,12 +1,8 @@
-import mongoose from 'mongoose';
 import User from '@/core/Models/User.js';
-import Booking from '@/core/Models/Booking.js';
-import Review from '@/core/Models/Review.js';
-import Dispute from '@/core/Models/Dispute.js';
 import { BaseAuthService, UserAuthService } from '@/core/Services/Auth/index.js';
 import { HTTP_STATUS, RESPONSE_MESSAGES, STATUS, BOOKING_STATUS, PAYMENT_STATUS, PAYOUT_STATUS, VERIFICATION_STATUS, VENDOR_PROFILE_TYPES } from '@/core/Constants/index.js';
 import { uploadToCloudinary } from '@/core/Helpers/cloudinary.js';
-import { businessPayload, getBusinessById, getBusinessByUserId, getPackageBy, getUserById, getVendorDocumentsBy, updateById, itemsFormate, transformAuthResponse, userAuthResponse, itemBusinessPayload, getVendorDocumentsByUserId, getBookingsBy, getReviewsBy, getDisputesBy, getCategoryDocumentsBy } from '@/core/Helpers/index.js';
+import { getBusinessById, getBusinessByUserId, getPackageBy, getUserById, getVendorDocumentsBy, updateById, itemsFormate, transformAuthResponse, userAuthResponse, itemBusinessPayload, getBookingsBy, getReviewsBy, getDisputesBy, getCategoryDocumentsBy } from '@/core/Helpers/index.js';
 import Controller from '@/core/Controllers/Controller.js';
 import UserEvents from '@/core/Events/UserEvents.js';
 
@@ -45,6 +41,7 @@ class ProfileController extends Controller {
             try {
                 await CacheService.del(`user:profile:${req.user.id}`);
                 await CacheService.del(`user:profile:full:${req.user.id}`);
+                await CacheService.del(`user:profile:check:${req.user.id}`);
             } catch (cacheError) {
                 getLogger().warn({ err: cacheError, userId: req.user.id }, '[ProfileController:toggleStatus] Cache invalidation failed');
             }
@@ -195,6 +192,10 @@ class ProfileController extends Controller {
     async checkProfile(req) {
         try {
             const userId = this.ensureAuth(req);
+            const cacheKey = `user:profile:check:${userId}`;
+            const cached = await CacheService.get(cacheKey);
+            if (cached) return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.FETCHED, cached);
+
             const packageCategories = ['homestay', 'hotel', 'camping', 'trekking', 'rafting', 'bungeeJumping', 'vehicleRental', 'chardhamTour', 'customTrip'];
             const packageProjection = packageCategories.map(k => `${k}._id ${k}.isActive`).join(' ');
 
@@ -203,9 +204,6 @@ class ProfileController extends Controller {
                 getBusinessByUserId(userId, 'profileType isOperating isApproved status trustBadge category bankDetails documents personalPanCard personalNumber businessNumber businessRegistration gstNumber profileImage businessAbout address businessName ownerName rating', null),
                 NotificationService.getUnreadCount(userId).catch(() => 0)
             ]);
-
-            if (!user) return this.error(HTTP_STATUS.NOT_FOUND, RESPONSE_MESSAGES.USER.NOT_FOUND);
-
             let vendorData = null;
 
             if (business) {
@@ -466,13 +464,15 @@ class ProfileController extends Controller {
                 };
             }
 
-            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.FETCHED, {
+            const responsePayload = {
                 isVerified: Boolean(user.isVerified),
                 isVendorVerified: Boolean(user.isVendorVerified),
                 termsAccepted: Boolean(user.termsAccepted),
                 status: user.status === STATUS.ACTIVE,
                 vendor: vendorData
-            });
+            };
+            await CacheService.set(cacheKey, responsePayload, 60);
+            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.FETCHED, responsePayload);
         } catch (error) {
             getLogger().error({ err: error }, 'Failed to fetch vendor business profile');
             return this.error(HTTP_STATUS.INTERNAL_SERVER_ERROR, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);

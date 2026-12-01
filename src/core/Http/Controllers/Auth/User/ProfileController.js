@@ -474,8 +474,8 @@ class ProfileController extends Controller {
             await CacheService.set(cacheKey, responsePayload, 60);
             return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.FETCHED, responsePayload);
         } catch (error) {
-            getLogger().error({ err: error }, 'Failed to fetch vendor business profile');
-            return this.error(HTTP_STATUS.INTERNAL_SERVER_ERROR, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
+            return this.handleError(error, req, 'checkProfile');
+
         }
     }
 }

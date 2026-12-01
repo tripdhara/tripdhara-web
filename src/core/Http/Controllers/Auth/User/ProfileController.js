@@ -4,9 +4,9 @@ import Booking from '@/core/Models/Booking.js';
 import Review from '@/core/Models/Review.js';
 import Dispute from '@/core/Models/Dispute.js';
 import { BaseAuthService, UserAuthService } from '@/core/Services/Auth/index.js';
-import { HTTP_STATUS, RESPONSE_MESSAGES, STATUS, BOOKING_STATUS, PAYMENT_STATUS, PAYOUT_STATUS } from '@/core/Constants/index.js';
+import { HTTP_STATUS, RESPONSE_MESSAGES, STATUS, BOOKING_STATUS, PAYMENT_STATUS, PAYOUT_STATUS, VERIFICATION_STATUS, VENDOR_PROFILE_TYPES } from '@/core/Constants/index.js';
 import { uploadToCloudinary } from '@/core/Helpers/cloudinary.js';
-import { businessPayload, getBusinessById, getBusinessByUserId, getPackageBy, getUserById, getVendorDocumentsBy, updateById, itemsFormate, transformAuthResponse, userAuthResponse, itemBusinessPayload, getVendorDocumentsByUserId, getBookingsBy, getReviewsBy, getDisputesBy } from '@/core/Helpers/index.js';
+import { businessPayload, getBusinessById, getBusinessByUserId, getPackageBy, getUserById, getVendorDocumentsBy, updateById, itemsFormate, transformAuthResponse, userAuthResponse, itemBusinessPayload, getVendorDocumentsByUserId, getBookingsBy, getReviewsBy, getDisputesBy, getCategoryDocumentsBy } from '@/core/Helpers/index.js';
 import Controller from '@/core/Controllers/Controller.js';
 import UserEvents from '@/core/Events/UserEvents.js';
 
@@ -195,335 +195,284 @@ class ProfileController extends Controller {
     async checkProfile(req) {
         try {
             const userId = this.ensureAuth(req);
-            const packageProjection = 'homestay._id homestay.isActive hotel._id hotel.isActive camping._id camping.isActive trekking._id trekking.isActive rafting._id rafting.isActive bungeeJumping._id bungeeJumping.isActive vehicleRental._id vehicleRental.isActive chardhamTour._id chardhamTour.isActive customTrip._id customTrip.isActive';
+            const packageCategories = ['homestay', 'hotel', 'camping', 'trekking', 'rafting', 'bungeeJumping', 'vehicleRental', 'chardhamTour', 'customTrip'];
+            const packageProjection = packageCategories.map(k => `${k}._id ${k}.isActive`).join(' ');
+
             const [user, business, unreadCount] = await Promise.all([
-                getUserById(userId, 'isVerified status isVendorVerified'),
-                getBusinessByUserId(userId, 'isOperating isApproved status trustBadge category bankDetails documents address businessName ownerName rating', null),
+                getUserById(userId, 'isVerified status isVendorVerified termsAccepted'),
+                getBusinessByUserId(userId, 'profileType isOperating isApproved status trustBadge category bankDetails documents personalPanCard personalNumber businessNumber businessRegistration gstNumber profileImage businessAbout address businessName ownerName rating', null),
                 NotificationService.getUnreadCount(userId).catch(() => 0)
             ]);
 
-            const businessId = business._id.toString();
-            if (businessId) {
-                const [pkg, categoryDocuments, bookings, reviews, disputesList] = await Promise.all([
-                    getPackageBy({ vendor: businessId }, packageProjection),
+            if (!user) return this.error(HTTP_STATUS.NOT_FOUND, RESPONSE_MESSAGES.USER.NOT_FOUND);
+
+            let vendorData = null;
+
+            if (business) {
+                const businessId = business._id.toString();
+                const categorySlugs = (business.category || []).map(c => c.slug).filter(Boolean);
+
+                const [pkg, categoryDocuments, categoryRequirements, bookings, reviews, disputesList] = await Promise.all([
+                    getPackageBy({ vendor: businessId, deletedAt: null }, packageProjection),
                     getVendorDocumentsBy({ vendor: businessId }, 'category_slug document_slug url issue_date expiry_date status rejection_reason'),
+                    categorySlugs.length ? getCategoryDocumentsBy({ category_slug: { $in: categorySlugs }, isActive: true }, 'name slug category_slug isMandatory') : [],
                     getBookingsBy({ vendor: businessId }, 'status startDate endDate paymentStatus pricing.total payout.amount payout.status verification.endVerifiedAt'),
                     getReviewsBy({ vendor: businessId, isVisible: true }, 'rating'),
                     getDisputesBy({ vendor: businessId }, 'status')
                 ]);
-            }
 
-            let vendorData = null;
-
-            if (vendor) {
-                let vendorObjectId = vendor._id;
-                try {
-                    vendorObjectId = new mongoose.Types.ObjectId(vendor._id);
-                } catch (e) {
-                    getLogger().warn({ err: e, vendorId: vendor._id }, '[ProfileController:getDashboardStats] Failed to cast vendorId to ObjectId');
-                }
-
-                let userObjectId = userId;
-                try {
-                    userObjectId = new mongoose.Types.ObjectId(userId);
-                } catch (e) {
-                    getLogger().warn({ err: e, userId }, '[ProfileController:getDashboardStats] Failed to cast userId to ObjectId');
-                }
-
+                const now = new Date();
                 const startOfToday = new Date();
                 startOfToday.setHours(0, 0, 0, 0);
                 const endOfToday = new Date();
                 endOfToday.setHours(23, 59, 59, 999);
                 const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
 
-                const packageProjection = 'homestay._id homestay.isActive hotel._id hotel.isActive camping._id camping.isActive trekking._id trekking.isActive rafting._id rafting.isActive bungeeJumping._id bungeeJumping.isActive vehicleRental._id vehicleRental.isActive chardhamTour._id chardhamTour.isActive customTrip._id customTrip.isActive';
-
-                // 2. Concurrently fetch Package catalog, Booking aggregation stats, Vendor documents, Reviews, Disputes & Notifications
-                const [pkg, bookingStatsResult, hasCategoryDocsCheck, reviewStatsResult, disputeStatsResult, unreadCount] = await Promise.all([
-                    getPackageBy({ vendor: vendor._id }, packageProjection),
-                    Booking.aggregate([
-                        { $match: { vendor: vendorObjectId } },
-                        {
-                            $project: {
-                                status: 1,
-                                startDate: 1,
-                                endDate: 1,
-                                paymentStatus: 1,
-                                'pricing.total': 1,
-                                'payout.amount': 1,
-                                'payout.status': 1,
-                                'verification.endVerifiedAt': 1
-                            }
-                        },
-                        {
-                            $group: {
-                                _id: null,
-                                totalBookings: { $sum: 1 },
-                                confirmedBookings: { $sum: { $cond: [{ $eq: ["$status", BOOKING_STATUS.CONFIRMED] }, 1, 0] } },
-                                todayBookings: {
-                                    $sum: {
-                                        $cond: [
-                                            {
-                                                $and: [
-                                                    { $gte: ["$startDate", startOfToday] },
-                                                    { $lte: ["$startDate", endOfToday] },
-                                                    { $in: ["$status", [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.ONGOING]] }
-                                                ]
-                                            },
-                                            1,
-                                            0
-                                        ]
-                                    }
-                                },
-                                cancelledBookings: { $sum: { $cond: [{ $eq: ["$status", BOOKING_STATUS.CANCELLED] }, 1, 0] } },
-                                completedBookings: { $sum: { $cond: [{ $eq: ["$status", BOOKING_STATUS.COMPLETED] }, 1, 0] } },
-                                pendingBookings: { $sum: { $cond: [{ $eq: ["$status", BOOKING_STATUS.PENDING] }, 1, 0] } },
-                                ongoingBookings: { $sum: { $cond: [{ $eq: ["$status", BOOKING_STATUS.ONGOING] }, 1, 0] } },
-                                totalRevenue: {
-                                    $sum: {
-                                        $cond: [
-                                            { $in: ["$paymentStatus", [PAYMENT_STATUS.PAID, 'paid']] },
-                                            { $ifNull: ["$pricing.total", 0] },
-                                            0
-                                        ]
-                                    }
-                                },
-                                withdrawnAmount: {
-                                    $sum: {
-                                        $cond: [
-                                            {
-                                                $and: [
-                                                    { $eq: ["$status", BOOKING_STATUS.COMPLETED] },
-                                                    { $ne: ["$payout.status", 'paid'] },
-                                                    {
-                                                        $or: [
-                                                            { $lte: ["$endDate", threeDaysAgo] },
-                                                            { $lte: ["$verification.endVerifiedAt", threeDaysAgo] }
-                                                        ]
-                                                    }
-                                                ]
-                                            },
-                                            {
-                                                $multiply: [
-                                                    {
-                                                        $cond: [
-                                                            { $gt: [{ $ifNull: ["$payout.amount", 0] }, 0] },
-                                                            "$payout.amount",
-                                                            { $ifNull: ["$pricing.total", 0] }
-                                                        ]
-                                                    },
-                                                    0.882
-                                                ]
-                                            },
-                                            0
-                                        ]
-                                    }
-                                },
-                                pendingAmount: {
-                                    $sum: {
-                                        $cond: [
-                                            {
-                                                $and: [
-                                                    { $ne: ["$payout.status", 'paid'] },
-                                                    {
-                                                        $or: [
-                                                            {
-                                                                $and: [
-                                                                    { $eq: ["$status", BOOKING_STATUS.COMPLETED] },
-                                                                    { $gt: ["$endDate", threeDaysAgo] }
-                                                                ]
-                                                            },
-                                                            {
-                                                                $and: [
-                                                                    { $in: ["$paymentStatus", [PAYMENT_STATUS.PAID, 'paid']] },
-                                                                    { $in: ["$status", [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.ONGOING, BOOKING_STATUS.PENDING]] }
-                                                                ]
-                                                            }
-                                                        ]
-                                                    }
-                                                ]
-                                            },
-                                            {
-                                                $multiply: [
-                                                    {
-                                                        $cond: [
-                                                            { $gt: [{ $ifNull: ["$payout.amount", 0] }, 0] },
-                                                            "$payout.amount",
-                                                            { $ifNull: ["$pricing.total", 0] }
-                                                        ]
-                                                    },
-                                                    0.882
-                                                ]
-                                            },
-                                            0
-                                        ]
-                                    }
-                                },
-                                earnings: {
-                                    $sum: {
-                                        $cond: [
-                                            { $eq: ["$status", BOOKING_STATUS.COMPLETED] },
-                                            { $ifNull: ["$pricing.total", 0] },
-                                            0
-                                        ]
-                                    }
-                                }
-                            }
-                        }
-                    ]),
-                    getVendorDocumentsBy({ vendor: vendor._id }, '_id', null, null, { limit: 1 }),
-                    Review.aggregate([
-                        { $match: { vendor: vendorObjectId, isVisible: true } },
-                        {
-                            $group: {
-                                _id: null,
-                                avgRating: { $avg: "$rating" },
-                                totalReviews: { $sum: 1 }
-                            }
-                        }
-                    ]),
-                    Dispute.aggregate([
-                        { $match: { vendor: vendorObjectId } },
-                        {
-                            $group: {
-                                _id: null,
-                                openDisputes: {
-                                    $sum: {
-                                        $cond: [{ $in: ["$status", ["open", "investigating"]] }, 1, 0]
-                                    }
-                                },
-                                resolvedDisputes: {
-                                    $sum: {
-                                        $cond: [{ $in: ["$status", ["resolved_refunded", "resolved_rejected"]] }, 1, 0]
-                                    }
-                                }
-                            }
-                        }
-                    ]),
-                    NotificationService.getUnreadCount(userId).catch(() => 0)
-                ]);
-                const stats = bookingStatsResult?.[0] || {};
-                const bookingStats = {
-                    totalBookings: stats.totalBookings || 0,
-                    confirmedBookings: stats.confirmedBookings || 0,
-                    todayBookings: stats.todayBookings || 0,
-                    cancelledBookings: stats.cancelledBookings || 0,
-                    completedBookings: stats.completedBookings || 0,
-                    pendingBookings: stats.pendingBookings || 0,
-                    ongoingBookings: stats.ongoingBookings || 0,
-                    totalRevenue: Math.round((stats.totalRevenue || 0) * 100) / 100,
-                    withdrawnAmount: Math.round((stats.withdrawnAmount || 0) * 100) / 100,
-                    pendingAmount: Math.round((stats.pendingAmount || 0) * 100) / 100,
-                    earnings: Math.round((stats.earnings || 0) * 100) / 100
+                const booking_stats = {
+                    total_bookings: bookings.length,
+                    today_bookings: 0,
+                    ongoing_bookings: 0,
+                    pending_bookings: 0,
+                    cancelled_bookings: 0,
+                    confirmed_bookings: 0,
+                    completed_bookings: 0,
+                    total_revenue: 0,
+                    withdrawn_amount: 0,
+                    pending_amount: 0,
+                    earnings: 0
                 };
 
-                const closures = vendor.closurePeriods || [];
-                const closurePeriods = closures.map(c => ({
-                    startDate: c.startDate ? new Date(c.startDate).toISOString().split('T')[0] : '',
-                    endDate: c.endDate ? new Date(c.endDate).toISOString().split('T')[0] : '',
-                    reason: c.reason || 'Maintenance'
+                for (const b of bookings) {
+                    const { status, paymentStatus } = b;
+                    const total = b.pricing?.total || 0;
+                    const payoutBase = b.payout?.amount > 0 ? b.payout.amount : total;
+                    const isPaid = paymentStatus === PAYMENT_STATUS.PAID;
+                    const isPayoutPaid = b.payout?.status === PAYOUT_STATUS.PAID;
+                    const startDate = b.startDate && new Date(b.startDate);
+                    const endDate = b.endDate && new Date(b.endDate);
+                    const endVerifiedAt = b.verification?.endVerifiedAt && new Date(b.verification.endVerifiedAt);
+
+                    if (status === BOOKING_STATUS.CONFIRMED) booking_stats.confirmed_bookings += 1;
+                    else if (status === BOOKING_STATUS.CANCELLED) booking_stats.cancelled_bookings += 1;
+                    else if (status === BOOKING_STATUS.COMPLETED) booking_stats.completed_bookings += 1;
+                    else if (status === BOOKING_STATUS.PENDING) booking_stats.pending_bookings += 1;
+                    else if (status === BOOKING_STATUS.ONGOING) booking_stats.ongoing_bookings += 1;
+
+                    if (startDate >= startOfToday && startDate <= endOfToday && (status === BOOKING_STATUS.CONFIRMED || status === BOOKING_STATUS.ONGOING)) booking_stats.today_bookings += 1;
+                    if (isPaid) booking_stats.total_revenue += total;
+                    if (status === BOOKING_STATUS.COMPLETED) booking_stats.earnings += total;
+
+                    const passedSettlementWindow = (endDate && endDate <= threeDaysAgo) || (endVerifiedAt && endVerifiedAt <= threeDaysAgo);
+                    if (status === BOOKING_STATUS.COMPLETED && !isPayoutPaid && passedSettlementWindow) booking_stats.withdrawn_amount += payoutBase * 0.882;
+
+                    const isPendingCompleted = status === BOOKING_STATUS.COMPLETED && endDate > threeDaysAgo;
+                    const isPendingActive = isPaid && [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.ONGOING, BOOKING_STATUS.PENDING].includes(status);
+                    if (!isPayoutPaid && (isPendingCompleted || isPendingActive)) booking_stats.pending_amount += payoutBase * 0.882;
+                }
+
+                booking_stats.total_revenue = Math.round(booking_stats.total_revenue * 100) / 100;
+                booking_stats.withdrawn_amount = Math.round(booking_stats.withdrawn_amount * 100) / 100;
+                booking_stats.pending_amount = Math.round(booking_stats.pending_amount * 100) / 100;
+                booking_stats.earnings = Math.round(booking_stats.earnings * 100) / 100;
+
+                const closures = business.closurePeriods || [];
+                const isOnClosure = closures.some(c => c.isActive !== false && new Date(c.startDate) <= now && new Date(c.endDate) >= now);
+
+                const closure_periods = closures.map(c => ({
+                    startDate: new Date(c.startDate).toISOString().split('T')[0],
+                    endDate: new Date(c.endDate).toISOString().split('T')[0],
+                    reason: c.reason
                 }));
 
-                const packageCategories = ['homestay', 'hotel', 'camping', 'trekking', 'rafting', 'bungeeJumping', 'vehicleRental', 'chardhamTour', 'customTrip'];
-                let totalPackageItems = 0;
-                let activePackageItems = 0;
+                const packages = {};
+                let total_items = 0;
+                let active_items = 0;
 
-                packageCategories.forEach(key => {
-                    if (Array.isArray(pkg?.[key])) {
-                        totalPackageItems += pkg[key].length;
-                        activePackageItems += pkg[key].filter(item => item.isActive !== false).length;
+                for (const key of packageCategories) {
+                    const items = pkg?.[key] || [];
+                    packages[key] = items.length > 0;
+                    total_items += items.length;
+                    active_items += items.filter(item => item.isActive !== false).length;
+                }
+
+                const ratingSum = reviews.reduce((sum, r) => sum + r.rating, 0);
+                const rating = {
+                    average: reviews.length > 0 ? Math.round((ratingSum / reviews.length) * 10) / 10 : 0,
+                    count: reviews.length
+                };
+
+                const disputes = disputesList.reduce((acc, d) => {
+                    if (d.status === 'open' || d.status === 'investigating') acc.open += 1;
+                    else if (d.status === 'resolved_refunded' || d.status === 'resolved_rejected') acc.resolved += 1;
+                    return acc;
+                }, { open: 0, resolved: 0 });
+
+                const formatDocLabel = (slug) => slug.replace(/([A-Z])/g, ' $1').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).trim();
+                const normalizeStatus = (s) => (s === 'approved' ? 'verified' : s);
+
+                const business_document_list = [];
+                for (const [key, value] of Object.entries(business.documents || {})) {
+                    const label = formatDocLabel(key);
+                    const entries = Array.isArray(value) ? value : [value];
+                    for (const doc of entries) {
+                        if (doc?.url) {
+                            business_document_list.push({
+                                document_name: label,
+                                status: normalizeStatus(doc.status),
+                                url: doc.url,
+                                reject_reason: doc.reason || null
+                            });
+                        }
                     }
+                }
+
+                let hasAllMandatoryCategoryDocsVerified = true;
+                const category_document = (business.category || []).map(cat => {
+                    const reqDocs = categoryRequirements.filter(r => r.category_slug === cat.slug);
+                    const catDocs = categoryDocuments.filter(d => d.category_slug === cat.slug);
+
+                    const documents = reqDocs.map(reqDoc => {
+                        const uploaded = catDocs.find(d => d.document_slug === reqDoc.slug);
+                        const isExpired = Boolean(uploaded?.expiry_date && new Date(uploaded.expiry_date) < now);
+                        const docStatus = uploaded ? (isExpired ? 'expired' : normalizeStatus(uploaded.status)) : 'not_uploaded';
+                        if (reqDoc.isMandatory && docStatus !== VERIFICATION_STATUS.VERIFIED) hasAllMandatoryCategoryDocsVerified = false;
+                        return {
+                            document_name: reqDoc.name,
+                            is_mandatory: Boolean(reqDoc.isMandatory),
+                            status: docStatus,
+                            url: uploaded?.url || null,
+                            issue_date: uploaded?.issue_date || null,
+                            expiry_date: uploaded?.expiry_date || null,
+                            reject_reason: uploaded?.rejection_reason || null
+                        };
+                    });
+                    for (const uploaded of catDocs) {
+                        if (!reqDocs.some(r => r.slug === uploaded.document_slug)) {
+                            const isExpired = Boolean(uploaded.expiry_date && new Date(uploaded.expiry_date) < now);
+                            documents.push({
+                                document_name: formatDocLabel(uploaded.document_slug),
+                                is_mandatory: false,
+                                status: isExpired ? 'expired' : normalizeStatus(uploaded.status),
+                                url: uploaded.url,
+                                issue_date: uploaded.issue_date || null,
+                                expiry_date: uploaded.expiry_date || null,
+                                reject_reason: uploaded.rejection_reason || null
+                            });
+                        }
+                    }
+
+                    let document_status = 'not_uploaded';
+                    if (documents.some(d => d.status === VERIFICATION_STATUS.REJECTED)) document_status = VERIFICATION_STATUS.REJECTED;
+                    else if (documents.some(d => d.status === 'expired')) document_status = 'expired';
+                    else if (documents.some(d => d.status === VERIFICATION_STATUS.PENDING)) document_status = VERIFICATION_STATUS.PENDING;
+                    else if (documents.length && documents.every(d => d.status === VERIFICATION_STATUS.VERIFIED)) document_status = VERIFICATION_STATUS.VERIFIED;
+                    else if (documents.some(d => d.status === VERIFICATION_STATUS.VERIFIED)) document_status = VERIFICATION_STATUS.PENDING;
+
+                    return {
+                        category_name: cat.name,
+                        category_slug: cat.slug,
+                        document_status,
+                        documents
+                    };
                 });
 
-                const packages = {
-                    homestay: Boolean(pkg?.homestay && pkg.homestay.length > 0),
-                    hotel: Boolean(pkg?.hotel && pkg.hotel.length > 0),
-                    camping: Boolean(pkg?.camping && pkg.camping.length > 0),
-                    trekking: Boolean(pkg?.trekking && pkg.trekking.length > 0),
-                    rafting: Boolean(pkg?.rafting && pkg.rafting.length > 0),
-                    bungeeJumping: Boolean(pkg?.bungeeJumping && pkg.bungeeJumping.length > 0),
-                    vehicleRental: Boolean(pkg?.vehicleRental && pkg.vehicleRental.length > 0),
-                    chardhamTour: Boolean(pkg?.chardhamTour && pkg.chardhamTour.length > 0),
-                    customTrip: Boolean(pkg?.customTrip && pkg.customTrip.length > 0)
-                };
+                const docs = business.documents || {};
+                const isBusinessProfile = business.profileType === VENDOR_PROFILE_TYPES.BUSINESS;
 
-                const packageSummary = {
-                    totalItems: totalPackageItems,
-                    activeItems: activePackageItems
-                };
+                const isPanUploaded = Boolean(docs.panCard?.url);
+                const isPanVerified = isPanUploaded && docs.panCard.status === VERIFICATION_STATUS.VERIFIED;
 
-                const reviewStats = reviewStatsResult?.[0] || {};
-                const rating = {
-                    average: reviewStats.avgRating ? Math.round(reviewStats.avgRating * 10) / 10 : (vendor.rating?.average || 0),
-                    count: reviewStats.totalReviews || (vendor.rating?.count || 0)
-                };
+                const aadharDocs = docs.aadharCard || [];
+                const isAadharUploaded = aadharDocs.length === 2 && aadharDocs.every(d => Boolean(d?.url));
+                const isAadharVerified = isAadharUploaded && aadharDocs.every(d => d.status === VERIFICATION_STATUS.VERIFIED);
 
-                const disputeStats = disputeStatsResult?.[0] || {};
-                const disputes = {
-                    open: disputeStats.openDisputes || 0,
-                    resolved: disputeStats.resolvedDisputes || 0
-                };
+                const isBizRegUploaded = !isBusinessProfile || Boolean(docs.businessRegistration?.url);
+                const isBizRegVerified = !isBusinessProfile || (Boolean(docs.businessRegistration?.url) && docs.businessRegistration.status === VERIFICATION_STATUS.VERIFIED);
+                const isGstVerified = !docs.gstRegistration?.url || docs.gstRegistration.status === VERIFICATION_STATUS.VERIFIED;
 
-                const hasPan = Boolean(vendor.documents?.panCard?.url || vendor.personalPanCard);
-                const hasAadhar = Array.isArray(vendor.documents?.aadharCard) && vendor.documents.aadharCard.some(d => Boolean(d?.url));
-                const hasCategoryDocs = Boolean(hasCategoryDocsCheck && hasCategoryDocsCheck?.length > 0);
-                const hasDocuments = Boolean((hasPan && hasAadhar) || hasCategoryDocs);
-                const hasBasicInfo = Boolean(vendor.businessName && vendor.ownerName);
-                const hasAddress = Boolean((vendor.address?.addressLine1 || vendor.address?.city) && vendor.address?.state);
-                const hasCategory = Boolean(vendor.category && Array.isArray(vendor.category) && vendor.category.length > 0);
-                const hasBankDetails = Boolean(vendor.bankDetails?.accountNumber && vendor.bankDetails?.ifscCode);
-                const hasPackages = Object.values(packages).some(Boolean);
+                const business_document = Boolean(isPanVerified && isAadharVerified && isBizRegVerified && isGstVerified);
+                const hasDocuments = Boolean((isPanUploaded && isAadharUploaded && isBizRegUploaded) || categoryDocuments.length > 0);
+                const hasBasicInfo = Boolean(business.ownerName && (!isBusinessProfile || business.businessName) && (business.businessNumber || business.personalNumber));
+                const hasAddress = Boolean((business.address?.addressLine1 || business.address?.city) && business.address?.state && business.address?.pincode);
+                const hasCategory = Boolean(business.category?.length);
+                const bank_details = Boolean(
+                    business.bankDetails?.accountHolderName &&
+                    business.bankDetails?.accountNumber &&
+                    business.bankDetails?.ifscCode &&
+                    business.bankDetails?.bankName
+                );
+                const hasPackages = active_items > 0;
+                const isBusinessActive = business.status === STATUS.ACTIVE;
 
-                const checklist = [hasBasicInfo, hasAddress, hasCategory, hasDocuments, hasBankDetails, hasPackages];
-                const completedSteps = checklist.filter(Boolean).length;
-                const profileCompletion = Math.round((completedSteps / checklist.length) * 100);
-                const isReadyToAcceptBookings = Boolean(vendor.isOperating && vendor.isApproved && (vendor.status === STATUS.ACTIVE || vendor.status === 'active' || vendor.status === 'verified') && hasBankDetails && hasPackages);
+                const checklist = [hasBasicInfo, hasAddress, hasCategory, hasDocuments, bank_details, hasPackages];
+                const profileCompletion = Math.round((checklist.filter(Boolean).length / checklist.length) * 100);
 
-                const onboarding = {
-                    profileCompletion,
-                    isReadyToAcceptBookings,
-                    steps: {
-                        basicInfo: hasBasicInfo,
-                        address: hasAddress,
-                        category: hasCategory,
-                        documents: hasDocuments,
-                        bankDetails: hasBankDetails,
-                        packages: hasPackages
-                    }
-                };
-
-                const payoutSetup = {
-                    isFundAccountLinked: Boolean(vendor.bankDetails?.razorpayFundAccountId),
-                    hasCancelledCheque: Boolean(vendor.bankDetails?.cancelledCheque?.url)
-                };
+                const isFundAccountLinked = Boolean(business.bankDetails?.razorpayFundAccountId);
+                const hasCancelledCheque = Boolean(business.bankDetails?.cancelledCheque?.url);
 
                 vendorData = {
-                    isOperating: Boolean(vendor.isOperating),
-                    isApproved: Boolean(vendor.isApproved),
-                    status: Boolean(vendor.status === STATUS.ACTIVE || vendor.status === 'active' || vendor.status === 'verified'),
-                    trustBadge: Boolean(vendor.trustBadge && vendor.trustBadge !== 'none'),
+                    status: isBusinessActive,
+                    isApproved: Boolean(business.isApproved),
+                    isOperating: Boolean(business.isOperating),
+                    isOnClosure,
+                    trustBadge: Boolean(business.trustBadge && business.trustBadge !== 'none'),
                     category: hasCategory,
-                    bankDetails: hasBankDetails,
-                    documents: hasDocuments,
+                    bank_details,
+                    bank_details_setup: {
+                        isFundAccountLinked,
+                        hasCancelledCheque,
+                        cancelled_cheque_status: hasCancelledCheque ? normalizeStatus(business.bankDetails.cancelledCheque.status) : 'not_uploaded'
+                    },
+                    business_document,
+                    business_document_list,
+                    category_document,
                     packages,
-                    packageSummary,
-                    bookingStats,
-                    closurePeriods,
+                    package_summary: {
+                        total_items,
+                        active_items
+                    },
+                    booking_stats,
+                    closure_periods,
                     rating,
                     disputes,
-                    onboarding,
-                    payoutSetup,
-                    unreadNotifications: Number(unreadCount) || 0
+                    onboarding: {
+                        profileCompletion,
+                        isReadyToAcceptBookings: Boolean(
+                            user.isVerified &&
+                            user.status === STATUS.ACTIVE &&
+                            business.isOperating &&
+                            business.isApproved &&
+                            isBusinessActive &&
+                            !isOnClosure &&
+                            business_document &&
+                            hasAllMandatoryCategoryDocsVerified &&
+                            bank_details &&
+                            hasPackages
+                        ),
+                        steps: {
+                            basicInfo: hasBasicInfo,
+                            address: hasAddress,
+                            category: hasCategory,
+                            documents: hasDocuments,
+                            bankDetails: bank_details,
+                            packages: hasPackages
+                        }
+                    },
+                    payoutSetup: {
+                        isFundAccountLinked,
+                        hasCancelledCheque
+                    },
+                    unreadNotifications: unreadCount
                 };
             }
 
-            const responsePayload = {
+            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.FETCHED, {
                 isVerified: Boolean(user.isVerified),
-                status: Boolean(user.status === STATUS.ACTIVE),
+                isVendorVerified: Boolean(user.isVendorVerified),
+                termsAccepted: Boolean(user.termsAccepted),
+                status: user.status === STATUS.ACTIVE,
                 vendor: vendorData
-            };
-
-            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.FETCHED, responsePayload);
+            });
         } catch (error) {
             getLogger().error({ err: error }, 'Failed to fetch vendor business profile');
             return this.error(HTTP_STATUS.INTERNAL_SERVER_ERROR, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);

@@ -4,8 +4,9 @@ import Vendor from '@/core/Models/Vendor.js';
 import User from '@/core/Models/User.js';
 import CacheService from '@/core/Services/CacheService.js';
 import AppError from '@/core/Errors/AppError.js';
-import { getBusinessByUserId } from '@/core/Helpers/queryHelpers.js';
+import { getBusinessByUserId, getCategoryDocumentsBy, getVendorDocumentBy } from '@/core/Helpers/queryHelpers.js';
 import { userAuthResponse } from '@/core/Helpers/userProfileHelper.js';
+import { dateFormat } from '@/core/Helpers/dateUtils.js';
 
 class DocumentService {
     async invalidateVendorCaches(userId, vendorId = null) {
@@ -54,9 +55,6 @@ class DocumentService {
         return userAuthResponse(user);
     }
 
-    /**
-     * Update specific document metadata or replace file
-     */
     async updateDocument(userId, updateData) {
         const vendor = await Vendor.findOneAndUpdate(
             { user: userId },
@@ -69,9 +67,6 @@ class DocumentService {
         return vendor ? vendor.documents : null;
     }
 
-    /**
-     * Remove a document from the business profile
-     */
     async deleteDocument(userId, documentId) {
         const vendor = await Vendor.findOneAndUpdate(
             { user: userId },
@@ -84,7 +79,34 @@ class DocumentService {
         return vendor ? vendor.documents : null;
     }
 
-    // --- INDUSTRY STANDARD ALIASES ---
+    // Vendor Category Document
+    async getBusinessCategoryDocument(userId, slug) {
+        const business = await getBusinessByUserId(userId, 'category', null);
+        if (!business) throw AppError.notFound(RESPONSE_MESSAGES.VENDOR.NOT_FOUND);
+
+        const businessId = business._id.toString();
+
+        const hasSlug = (business.category || []).some(c => c.slug === slug);
+        if (!hasSlug) throw AppError.badRequest(RESPONSE_MESSAGES.CATEGORY.NOT_ASSIGNED);
+
+        const [documents, categoryDocuments] = await Promise.all([
+            getVendorDocumentBy({ user: userId, vendor: business._id, category_slug: slug }, 'document_slug category_slug url issue_date expiry_date status rejection_reason'),
+            getCategoryDocumentsBy({ category_slug: slug, isActive: true }, 'name slug')
+        ]);
+        const name = new Map(categoryDocuments.map(r => [r.slug, r.name]));
+
+        return documents.map(doc => ({
+            id: doc._id.toString(),
+            document_name: name.get(doc.document_slug),
+            document_slug: doc.document_slug,
+            category_slug: doc.category_slug,
+            expiry_date: dateFormat(doc.expiry_date),
+            issue_date: dateFormat(doc.issue_date),
+            rejection_reason: doc.rejection_reason ?? null,
+            status: doc.status,
+            url: doc.url
+        }));
+    }
     async removeDocument(...args) { return this.deleteDocument(...args); }
 }
 

@@ -37,7 +37,7 @@ export default [
         ...Router.group({ prefix: '/documents' }, [
             { method: 'GET', path: '/', handler: wrap(() => CategoryController, 'getCategoryDocuments') },
             { method: 'POST', path: '/', schema: schemas.categoryAssignment, handler: wrap(() => CategoryController, 'getCategoryDocuments') },
-            { method: 'GET', path: '/:slug', handler: wrap(() => CategoryController, 'getCategoryDocuments') },
+            { method: 'GET', path: '/:slug', handler: wrap(() => CategoryController, 'getBusinessCategoryDocuments') },
             ...Router.group({ prefix: '/upload' }, [
                 { method: 'POST', path: '/', schema: schemas.businessDocument, handler: wrap(() => CategoryController, 'uploadDocuments') },
                 { method: 'POST', path: '/:slug', schema: schemas.businessDocument, handler: wrap(() => CategoryController, 'uploadDocuments') },

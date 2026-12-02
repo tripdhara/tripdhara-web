@@ -6,6 +6,7 @@ import { NOTIFICATION } from '@/core/Constants/notification';
 import User from '@/core/Models/User';
 import { userAuthResponse } from '@/core/Helpers/userProfileHelper';
 import { getLogger } from '@/core/Lib/logger.js';
+import { DocumentService } from '@/core/Services/Vendor';
 
 /**
  * CategoryController (Vendor Role) - Specialized management of
@@ -55,9 +56,10 @@ class CategoryController extends Controller {
         }
     }
 
-    // GET /vendor/category/documents (Retrieve document requirements)
+    // GET /vendor/category/documents (Retrieve document requirements) 
     async getCategoryDocuments(req, { params } = {}) {
         try {
+            const userId = this.ensureAuth(req);
             const { slug } = params || {};
             if (!slug) return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.VALIDATION.REQUIRED_FIELDS);
 
@@ -115,6 +117,20 @@ class CategoryController extends Controller {
             const docs = await CategoryService.getUploadedDocuments(req.user.id);
             return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.CATEGORY_DOCS_ALL_FETCHED, docs);
         } catch (error) {
+            return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
+        }
+    }
+
+    // GET /vendor/category/documents (Retrieve document requirements) 
+    async getBusinessCategoryDocuments(req, { params } = {}) {
+        try {
+            const userId = this.ensureAuth(req);
+            const { slug } = params || {};
+            if (!slug) return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.VALIDATION.REQUIRED_FIELDS);
+            const docs = await DocumentService.getBusinessCategoryDocument(userId, slug);
+            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.CATEGORY_DOCS_FETCHED, docs);
+        } catch (error) {
+            getLogger().error({ err: error }, '[CategoryController] getCategoryDocuments error');
             return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
         }
     }

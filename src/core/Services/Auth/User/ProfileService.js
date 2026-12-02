@@ -230,24 +230,24 @@ class ProfileService {
         };
     }
 
-    buildBusinessDocumentList(documents = {}) {
-        const list = [];
-        for (const [key, value] of Object.entries(documents)) {
-            const label = formatDocLabel(key);
-            const entries = Array.isArray(value) ? value : [value];
-            for (const doc of entries) {
-                if (doc?.url) {
-                    list.push({
-                        document_name: label,
-                        status: normalizeDocStatus(doc.status),
-                        url: doc.url,
-                        reject_reason: doc.reason || null
-                    });
-                }
-            }
-        }
-        return list;
-    }
+    // buildBusinessDocumentList(documents = {}) {
+    //     const list = [];
+    //     for (const [key, value] of Object.entries(documents)) {
+    //         const label = formatDocLabel(key);
+    //         const entries = Array.isArray(value) ? value : [value];
+    //         for (const doc of entries) {
+    //             if (doc?.url) {
+    //                 list.push({
+    //                     document_name: label,
+    //                     status: normalizeDocStatus(doc.status),
+    //                     url: doc.url,
+    //                     reject_reason: doc.reason || null
+    //                 });
+    //             }
+    //         }
+    //     }
+    //     return list;
+    // }
 
     buildCategoryDocEntry(name, isMandatory, uploaded, now) {
         const isExpired = Boolean(uploaded?.expiry_date && new Date(uploaded.expiry_date) < now);
@@ -297,7 +297,7 @@ class ProfileService {
                 category_name: cat.name,
                 category_slug: cat.slug,
                 document_status,
-                documents
+                // documents
             };
         });
 
@@ -330,7 +330,7 @@ class ProfileService {
         }));
 
         const { packages, package_summary } = this.buildPackageStats(pkg);
-        const business_document_list = this.buildBusinessDocumentList(business.documents);
+        // const business_document_list = this.buildBusinessDocumentList(business.documents);
         const { category_document, hasAllMandatoryVerified } = this.buildCategoryDocuments(
             business.category || [],
             categoryRequirements,
@@ -386,7 +386,7 @@ class ProfileService {
                 cancelled_cheque_status: hasCancelledCheque ? normalizeDocStatus(business.bankDetails.cancelledCheque.status) : 'not_uploaded'
             },
             business_document,
-            business_document_list,
+            // business_document_list,
             category_document,
             packages,
             package_summary,
@@ -418,10 +418,10 @@ class ProfileService {
                     packages: hasPackages
                 }
             },
-            payoutSetup: {
-                isFundAccountLinked,
-                hasCancelledCheque
-            },
+            // payoutSetup: {
+            //     isFundAccountLinked,
+            //     hasCancelledCheque
+            // },
             unreadNotifications
         };
     }
@@ -467,11 +467,11 @@ class ProfileService {
         }
 
         const responsePayload = {
-            isVerified: Boolean(user.isVerified),
-            isVendorVerified: Boolean(user.isVendorVerified),
-            termsAccepted: Boolean(user.termsAccepted),
-            status: user.status === STATUS.ACTIVE,
-            vendor
+            // isVerified: Boolean(user.isVerified),
+            // isVendorVerified: Boolean(user.isVendorVerified),
+            // termsAccepted: Boolean(user.termsAccepted),
+            // status: user.status === STATUS.ACTIVE,
+            ...vendor
         };
 
         await CacheService.set(cacheKey, responsePayload, CHECK_PROFILE_CACHE_TTL_SECONDS);

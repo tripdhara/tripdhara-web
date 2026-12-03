@@ -41,11 +41,10 @@ class BusinessController extends Controller {
     // POST /vendor/business/profile/create
     async createProfile(req) {
         try {
-            // const body = await this._prepareProfileBody(req);
-            const body = req.payload;
             const userId = this.ensureAuth(req);
-            const existingProfile = await getBusinessByUserId(userId);
-            if (existingProfile) return this.error(HTTP_STATUS.ALREADY_EXIST, RESPONSE_MESSAGES.VENDOR.PROFILE_ALREADY_EXISTS);
+            const body = req.payload;
+            // const existingProfile = await getBusinessByUserId(userId);
+            // if (existingProfile) return this.error(HTTP_STATUS.ALREADY_EXIST, RESPONSE_MESSAGES.VENDOR.PROFILE_ALREADY_EXISTS);
             const result = await BusinessService.syncBusinessProfile(userId, body);
             if (result.email) await BusinessEvents.emitAsync(NOTIFICATION.KEY.BUSINESS.PROFILE_CREATED, { identifier: result.email, details: result });
             return this.success(HTTP_STATUS.CREATED, RESPONSE_MESSAGES.VENDOR.PROFILE_INITIATED, result);

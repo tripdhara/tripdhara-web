@@ -33,56 +33,30 @@ class BusinessService {
     // Sync Business Profile (Handles Update/Create)
     async syncBusinessProfile(userId, profileData) {
         const updateData = { ...profileData };
-        // if (profileData.documents) {
-        //     delete updateData.documents;
-        //     for (const key in profileData.documents) {
-        //         if (profileData.documents[key] !== undefined) {
-        //             const docObj = profileData.documents[key];
-        //             if (typeof docObj === 'object' && docObj !== null && !Array.isArray(docObj)) {
-        //                 updateData[`documents.${key}`] = {
-        //                     ...docObj,
-        //                     status: 'pending'
-        //                 };
-        //             } else {
-        //                 updateData[`documents.${key}`] = docObj;
-        //             }
-        //         }
-        //     }
-        // }
         if (profileData.bankDetails) {
             delete updateData.bankDetails;
             for (const key in profileData.bankDetails) {
-                if (profileData.bankDetails[key] !== undefined) {
-                    updateData[`bankDetails.${key}`] = profileData.bankDetails[key];
-                }
+                if (profileData.bankDetails[key]) updateData[`bankDetails.${key}`] = profileData.bankDetails[key];
             }
         }
         if (profileData.businessCategory && Array.isArray(profileData.businessCategory)) {
-            const categories = await getManyBy(Category, { slug: { $in: profileData.businessCategory } });
-            updateData.category = (categories || []).map(cat => ({
-                _id: cat._id,
-                name: cat.name,
-                slug: cat.slug
-            }));
+            const categories = await getManyBy(Category, { slug: { $in: profileData.businessCategory }, isActive: true }, '_id name slug');
+            updateData.category = (categories || []).map(cat => ({ _id: cat._id, name: cat.name, slug: cat.slug }));
             delete updateData.businessCategory;
         }
         if (updateData.address) mapToGeoJSON(updateData.address, 'location');
         if (updateData.profile_image) updateData['profileImage'] = profileData.profile_image;
 
         const vendor = await Vendor.findOneAndUpdate(
-            { user: userId },
-            {
-                user: userId,
-                ...updateData,
-                deletedAt: null,
-                deletedBy: null
-            },
+            { user: userId, deletedAt: null },
+            { $set: { user: userId, ...updateData } },
             { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true, runValidators: true }
         );
-        const userUpdate = { vendorProfile: vendor._id };
-        // if (vendor.ownerName) userUpdate.name = vendor.ownerName;
-        const user = await User.findByIdAndUpdate(userId, userUpdate, { returnDocument: 'after' });
-
+        const user = await User.findByIdAndUpdate(
+            userId,
+            { $set: { vendorProfile: vendor._id } },
+            { returnDocument: 'after' }
+        );
         await this.invalidateVendorCaches(userId, vendor._id);
         return userAuthResponse(user);
     }

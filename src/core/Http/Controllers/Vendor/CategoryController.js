@@ -17,7 +17,8 @@ class CategoryController extends Controller {
     // GET /vendor/category/
     async getCategories(req) {
         try {
-            const categories = await CategoryService.getAssignedCategories(req.user.id);
+            const userId = this.ensureAuth(req);
+            const categories = await CategoryService.getAssignedCategories(userId);
             return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.CATEGORIES_FETCHED, categories);
         } catch (error) {
             return this.error(HTTP_STATUS.INTERNAL_SERVER_ERROR, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
@@ -27,47 +28,23 @@ class CategoryController extends Controller {
     // POST /vendor/category/
     async assignCategory(req) {
         try {
+            const userId = this.ensureAuth(req);
             const body = req.payload;
-            const updatedVendor = await CategoryService.assignCategoryToVendor(req.user.id, body);
-            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.CATEGORY.ADDED, updatedVendor.category);
+            const category = await CategoryService.assignBusinessCategory(userId, body);
+            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.CATEGORY.ADDED);
         } catch (error) {
-            return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
-        }
-    }
-
-    // DELETE /vendor/category/:slug
-    async removeCategory(req, { params }) {
-        try {
-            const slug = params.slug || req.payload.slug;
-            const updatedVendor = await CategoryService.removeCategoryFromVendor(req.user.id, slug);
-            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.CATEGORY.REMOVED, updatedVendor.category);
-        } catch (error) {
-            return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
+            return this.handleError(error, req, 'CategoryController:assignCategory');
         }
     }
 
     // GET /vendor/category/eligible (Retrieve unassigned categories for the vendor)
     async getEligibleCategories(req) {
         try {
-            const categories = await CategoryService.getEligibleCategories(req.user.id);
+            const userId = this.ensureAuth(req);
+            const categories = await CategoryService.getEligibleCategories(userId);
             return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.ELIGIBLE_CATEGORIES_FETCHED, categories);
         } catch (error) {
-            return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
-        }
-    }
-
-    // GET /vendor/category/documents (Retrieve document requirements) 
-    async getCategoryDocuments(req, { params } = {}) {
-        try {
-            const userId = this.ensureAuth(req);
-            const { slug } = params || {};
-            if (!slug) return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.VALIDATION.REQUIRED_FIELDS);
-
-            const docs = await CategoryService.getDocuments(req.user.id, slug);
-            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.CATEGORY_DOCS_FETCHED, docs);
-        } catch (error) {
-            getLogger().error({ err: error }, '[CategoryController] getCategoryDocuments error');
-            return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
+            return this.handleError(error, req, 'CategoryController:getEligibleCategories');
         }
     }
 
@@ -76,15 +53,63 @@ class CategoryController extends Controller {
         try {
             const slug = params.slug;
             if (!slug) return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.VALIDATION.REQUIRED_FIELDS);
-
             const docs = await CategoryService.getRequirementsBySlug(slug);
             return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.CATEGORY_DOCS_LIST_FETCHED, docs);
         } catch (error) {
-            return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
+            return this.handleError(error, req, 'CategoryController:getCategoryRequirements');
+        }
+    }
+
+    // DELETE /vendor/category/:slug
+    async removeCategory(req, { params }) {
+        try {
+            const userId = this.ensureAuth(req);
+            const body = params.slug;
+            const category = await CategoryService.removeBusinessCategory(userId, body);
+            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.CATEGORY.REMOVED);
+        } catch (error) {
+            return this.handleError(error, req, 'CategoryController:removeCategory');
+        }
+    }
+
+    // GET /vendor/category/documents
+    async getBusinessCategoryDocuments(req, { params } = {}) {
+        try {
+            const userId = this.ensureAuth(req);
+            const data = await CategoryService.getBusinessCategoryDocuments(userId, params?.slug);
+            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.CATEGORIES_FETCHED, data);
+        } catch (error) {
+            return this.handleError(error, req, 'CategoryController:getBusinessCategoryDocuments');
+        }
+    }
+
+    // GET /vendor/category/documents/:slug
+    async getCategoryDocuments(req, { params } = {}) {
+        try {
+            const userId = this.ensureAuth(req);
+            const slug = params.slug;
+            if (!slug) return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.VALIDATION.REQUIRED_FIELDS);
+            const docs = await CategoryService.getDocuments(userId, slug);
+            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.CATEGORY_DOCS_FETCHED, docs);
+        } catch (error) {
+            return this.handleError(error, req, 'CategoryController:getCategoryDocuments');
+        }
+    }
+
+    // GET /vendor/category/documents/uploaded/:slug
+    async getUploadedDocuments(req, { params }) {
+        try {
+            const userId = this.ensureAuth(req);
+            const slug = params.slug;
+            const docs = await CategoryService.getUploadedDocuments(userId, slug);
+            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.CATEGORY_DOCS_ALL_FETCHED, docs);
+        } catch (error) {
+            return this.handleError(error, req, 'CategoryController:getUploadedDocuments');
         }
     }
 
     // POST /vendor/category/documents/upload
+    // POST /vendor/category/documents/upload/:slug
     async uploadDocuments(req, { params } = {}) {
         try {
             const slug = params?.slug || (req.payload && (req.payload.slug || req.payload.category_slug));
@@ -107,30 +132,6 @@ class CategoryController extends Controller {
             return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.CATEGORY_DOCS_UPLOADED);
         } catch (error) {
             getLogger().error({ err: error }, '[CategoryController] uploadCategoryDocuments error');
-            return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
-        }
-    }
-
-    // GET /vendor/category/documents/uploaded (Retrieve all submitted compliance files for the vendor)
-    async getUploadedDocuments(req) {
-        try {
-            const docs = await CategoryService.getUploadedDocuments(req.user.id);
-            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.CATEGORY_DOCS_ALL_FETCHED, docs);
-        } catch (error) {
-            return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
-        }
-    }
-
-    // GET /vendor/category/documents (Retrieve document requirements) 
-    async getBusinessCategoryDocuments(req, { params } = {}) {
-        try {
-            const userId = this.ensureAuth(req);
-            const { slug } = params || {};
-            if (!slug) return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.VALIDATION.REQUIRED_FIELDS);
-            const docs = await DocumentService.getBusinessCategoryDocument(userId, slug);
-            return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.VENDOR.CATEGORY_DOCS_FETCHED, docs);
-        } catch (error) {
-            getLogger().error({ err: error }, '[CategoryController] getCategoryDocuments error');
             return this.error(HTTP_STATUS.BAD_REQUEST, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
         }
     }

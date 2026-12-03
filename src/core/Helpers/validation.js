@@ -184,8 +184,8 @@ export const schemas = {
     }).passthrough(),
 
     businessClosure: z.object({
-        startDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: RESPONSE_MESSAGES.VALIDATION.INVALID_DATE }).optional(),
-        endDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: RESPONSE_MESSAGES.VALIDATION.INVALID_DATE }).optional(),
+        startDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: RESPONSE_MESSAGES.VALIDATION.INVALID_DATE }),
+        endDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: RESPONSE_MESSAGES.VALIDATION.INVALID_DATE }),
         reason: optionalString(500),
         isActive: z.coerce.boolean().optional()
     }).passthrough(),

@@ -1,12 +1,23 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '@/core/Api/index.js';
 import {
-  Mail, CheckCircle, Trash2, Clock, User, Phone, Terminal,
-  ShieldAlert, MessageSquare, ExternalLink, Filter, Search,
-  Eye, AlertCircle, CheckSquare, XCircle, Info, Plus
+  CheckCircle,
+  Trash2,
+  User,
+  Phone,
+  Terminal,
+  ShieldAlert,
+  MessageSquare,
+  ExternalLink,
+  Search,
+  Eye,
+  AlertCircle,
+  CheckSquare,
+  Info,
+  Plus
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -26,13 +37,6 @@ export default function SupportClientWrapper({ initialInquiries, initialDisputes
       chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
     }
   };
-
-  const loadMessages = useCallback(async (disputeId) => {
-    try {
-      const res = await api.admin.disputes.getMessages(disputeId);
-      if (res.success) setMessages(res.data || []);
-    } catch (e) { /* chat load failed */ }
-  }, []);
 
   useEffect(() => {
     scrollToBottom();

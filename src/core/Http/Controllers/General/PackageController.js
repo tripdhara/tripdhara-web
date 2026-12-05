@@ -18,15 +18,13 @@
 
 import PackageService from '@/core/Services/General/PackageService.js';
 import SearchLog from '@/core/Models/SearchLog.js';
-import Category from '@/core/Models/Category.js';
 import Wishlist from '@/core/Models/Wishlist.js';
 import { CATEGORY_MAP } from '@/core/Constants/categories.js';
 import { HTTP_STATUS, RESPONSE_MESSAGES } from '@/core/Constants/index.js';
 import { paginateArray } from '@/core/Helpers/queryUtils.js';
-import { getBy, getManyBy, getCategoriesBy } from '@/core/Helpers/queryHelpers.js';
+import { getManyBy, getCategoriesBy } from '@/core/Helpers/queryHelpers.js';
 import Controller from '@/core/Controllers/Controller.js';
 import { formatPackageItem } from '@/core/Helpers/package.js';
-// import { getBrowsePackages } from '@/core/Helpers/Package/browsePackages.js';
 import { parseQuery } from '@/core/Helpers/search.js';
 import { getPackageItemById, getTestBrowsePackages } from '@/core/Helpers/Package/testBrowsePackages.js';
 

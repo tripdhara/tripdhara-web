@@ -1,5 +1,4 @@
 import User from '@/core/Models/User.js';
-import Vendor from '@/core/Models/Vendor.js';
 import OTPService from '@/core/Services/Auth/User/OTPService.js';
 import BaseAuthService from '@/core/Services/Auth/BaseAuthService.js';
 import googleAuthLib from 'google-auth-library';

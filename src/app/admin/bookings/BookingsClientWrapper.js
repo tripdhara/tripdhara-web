@@ -10,8 +10,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 
 export default function BookingsClientWrapper({ initialBookings, initialTotalMetadata }) {
-    const [bookings, setBookings] = useState(initialBookings);
-    const [totalMetadata, setTotalMetadata] = useState(initialTotalMetadata);
+    const totalMetadata = initialTotalMetadata;
     
     const router = useRouter();
     const pathname = usePathname();

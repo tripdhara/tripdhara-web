@@ -1,6 +1,5 @@
 import User from '@/core/Models/User.js';
 import { getUserById } from '@/core/Helpers/queryHelpers.js';
-import Vendor from '@/core/Models/Vendor.js';
 import { BaseAuthService } from '@/core/Services/Auth/index.js';
 import { HTTP_STATUS, RESPONSE_MESSAGES, STATUS } from '@/core/Constants/index.js';
 import { uploadToCloudinary } from '@/core/Helpers/cloudinary.js';
@@ -9,7 +8,6 @@ import { mapToGeoJSON } from '@/core/Helpers/geoUtils.js';
 import Controller from '@/core/Controllers/Controller.js';
 import UserEvents from '@/core/Events/UserEvents.js';
 
-import CacheService from '@/core/Services/CacheService.js';
 
 /**
  * ProfileController (Vendor Role) - Specialized management of

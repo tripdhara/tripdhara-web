@@ -5,13 +5,43 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
-    Users, Briefcase, AlertTriangle, PackageSearch, FolderTree, IndianRupee,
-    TrendingUp, ExternalLink, Calendar, CheckCircle2, XCircle, ArrowRight, Server, Activity,
-    Cpu, Database, Network, ShieldAlert, Navigation, Terminal, MessageSquare, Map, Flame, Zap
+    Users,
+    Briefcase,
+    AlertTriangle,
+    PackageSearch,
+    FolderTree,
+    IndianRupee,
+    TrendingUp,
+    Calendar,
+    CheckCircle2,
+    ArrowRight,
+    Server,
+    Activity,
+    Cpu,
+    Database,
+    Network,
+    ShieldAlert,
+    Navigation,
+    Terminal,
+    MessageSquare,
+    Flame,
+    Zap
 } from 'lucide-react';
 import {
-    AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
-    LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, Legend, ReferenceLine
+    AreaChart,
+    Area,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip as RechartsTooltip,
+    ResponsiveContainer,
+    LineChart,
+    Line,
+    PieChart,
+    Pie,
+    Cell,
+    Legend,
+    ReferenceLine
 } from 'recharts';
 import PackageCard from '@/components/admin/PackageCard.js';
 
@@ -19,8 +49,8 @@ const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
 
 export default function DashboardClientWrapper({ initialStats, initialPackages }) {
     const router = useRouter();
-    const [stats, setStats] = useState(initialStats);
-    const [latestPackages, setLatestPackages] = useState(initialPackages.slice(0, 4));
+    const stats = initialStats;
+    const latestPackages = initialPackages.slice(0, 4);
     const [currentTime, setCurrentTime] = useState(null);
     const [toast, setToast] = useState(null);
     const toastTimeoutRef = useRef(null);

@@ -10,7 +10,6 @@ const customJestConfig = {
         '!**/node_modules/**',
         '!**/*.test.js'
     ],
-    modulePathIgnorePatterns: ['<rootDir>/src/core/Lib/__mocks__'],
     moduleNameMapper: {
         '^chalk$': '<rootDir>/tests/__mocks__/chalkMock.js',
         '\\.jsx$': '<rootDir>/tests/__mocks__/jsxMock.js',

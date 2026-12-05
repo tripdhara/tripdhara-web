@@ -1,4 +1,3 @@
-import { uploadToCloudinary } from '@/core/Helpers/cloudinary.js';
 import { RESPONSE_MESSAGES, VERIFICATION_STATUS } from '@/core/Constants/index.js';
 import Vendor from '@/core/Models/Vendor.js';
 import User from '@/core/Models/User.js';
@@ -83,8 +82,6 @@ class DocumentService {
     async getBusinessCategoryDocument(userId, slug) {
         const business = await getBusinessByUserId(userId, 'category', null);
         if (!business) throw AppError.notFound(RESPONSE_MESSAGES.VENDOR.NOT_FOUND);
-
-        const businessId = business._id.toString();
 
         const hasSlug = (business.category || []).some(c => c.slug === slug);
         if (!hasSlug) throw AppError.badRequest(RESPONSE_MESSAGES.CATEGORY.NOT_ASSIGNED);

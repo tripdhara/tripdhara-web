@@ -75,9 +75,7 @@ class CategoryController extends Controller {
       const category = await CategoryService.updateCategory(params.id, data);
       return this.success(HTTP_STATUS.OK, RESPONSE_MESSAGES.CATEGORY.UPDATED, { category });
     } catch (error) {
-      console.log(error);
-      if (error instanceof AppError) return this.error(error.statusCode, error.message);
-      return this.error(HTTP_STATUS.INTERNAL_SERVER_ERROR, RESPONSE_MESSAGES.ERROR.SERVER_ERROR);
+      return this.handleError(error, req, 'CategoryController:update');
     }
   }
 

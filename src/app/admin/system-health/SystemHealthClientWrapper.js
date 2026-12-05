@@ -1,11 +1,22 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { 
-    Activity, Cpu, Database, Server, HardDrive, 
-    Zap, RefreshCcw, ShieldCheck, Clock, Users,
-    Wifi, CheckCircle2, AlertTriangle, XCircle, 
-    Play, Pause, Copy, Check, Terminal, Layers, ArrowUpRight
+import {
+    Activity,
+    Cpu,
+    Database,
+    Server,
+    HardDrive,
+    Zap,
+    RefreshCcw,
+    ShieldCheck,
+    Clock,
+    Wifi,
+    CheckCircle2,
+    Play,
+    Pause,
+    Copy,
+    Check
 } from 'lucide-react';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, 

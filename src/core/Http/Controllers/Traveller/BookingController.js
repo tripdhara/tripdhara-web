@@ -1,7 +1,6 @@
 import Booking from '@/core/Models/Booking.js';
 import { getBookingBy, getManyBy } from '@/core/Helpers/queryHelpers.js';
 import { bookingPayload } from '@/core/Helpers/bookingHelper.js';
-import PackageService from '@/core/Services/Traveller/PackageService.js';
 import BookingService from '@/core/Services/Traveller/BookingService.js';
 import { HTTP_STATUS, RESPONSE_MESSAGES, PAYMENT_STATUS, BOOKING_STATUS } from '@/core/Constants/index.js';
 import Controller from '@/core/Controllers/Controller.js';
@@ -40,7 +39,6 @@ class BookingController extends Controller {
             const body = req.payload;
             const itemId = params.id;
             const booking = await initiateBooking({ userId, body, itemId });
-            // const booking = await BookingService.initiateBooking({ userId, body, itemId });
             return this.success(HTTP_STATUS.CREATED, RESPONSE_MESSAGES.BOOKING.CREATED, booking);
         } catch (error) {
             getLogger(req?.requestId).error({ err: error }, 'Error in initiateBooking');

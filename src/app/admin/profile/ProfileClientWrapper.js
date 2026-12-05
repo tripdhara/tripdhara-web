@@ -3,8 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '@/core/Api/index.js';
-import { User, Mail, Phone, MapPin, Shield, Camera, Save, CheckCircle, AlertTriangle, Lock, Eye, EyeOff, Briefcase, Globe, Hash, Terminal, Settings, HardDrive } from 'lucide-react';
-import Loading from '@/components/admin/Loading.js';
+import { User, MapPin, Shield, CheckCircle, AlertTriangle, Globe, Terminal, Settings, HardDrive } from 'lucide-react';
 
 const InputLabel = ({ children }) => (
     <label className="block text-[10px] font-mono tracking-widest text-cyan-500/80 uppercase mb-2">
@@ -150,18 +149,6 @@ export default function ProfileClientWrapper({ initialProfile }) {
         }
         return () => { ignore = true; };
     }, [initialProfile]);
-
-    const fetchCountries = useCallback(async () => {
-        try {
-            const res = await fetch('/api/countries?limit=all');
-            const data = await res.json();
-            if (data.success) {
-                setCountries(data.data.countries || []);
-            }
-        } catch (error) {
-            setMessage({ type: 'error', text: 'Failed to fetch country options.' });
-        }
-    }, []);
 
     const fetchStates = useCallback(async (countryId) => {
         try {

@@ -9,7 +9,7 @@ import { Search, Plus, X, Layers } from 'lucide-react';
 
 export default function CategoriesClientWrapper({ initialCategories }) {
     const router = useRouter();
-    const [categories, setCategories] = useState(initialCategories);
+    const categories = initialCategories;
     const [searchQuery, setSearchQuery] = useState('');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState(null);

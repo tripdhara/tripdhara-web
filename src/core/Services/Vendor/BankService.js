@@ -1,4 +1,3 @@
-import { uploadToCloudinary } from '@/core/Helpers/cloudinary.js';
 import { RESPONSE_MESSAGES, HTTP_STATUS } from '@/core/Constants/index.js';
 import Vendor from '@/core/Models/Vendor.js';
 import RazorpayService from '@/core/Services/General/RazorpayService.js';
@@ -76,7 +75,7 @@ class BankService {
                 throw new AppError("Failed to register bank details with payment gateway", HTTP_STATUS.BAD_REQUEST);
             }
         }
-        const updatedVendor = await Vendor.findOneAndUpdate(
+        await Vendor.findOneAndUpdate(
             { _id: vendor._id },
             { $set: { bankDetails: updatePayload } },
             { returnDocument: 'after' }

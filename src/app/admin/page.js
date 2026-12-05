@@ -1,6 +1,7 @@
 import adminApi from '@/core/Api/index.js';
 import DashboardClientWrapper from './DashboardClientWrapper.js';
 import { getServerToken } from '@/app/utils/authUtils.js';
+import { getLogger } from '@/core/Lib/logger.js';
 import { redirect } from 'next/navigation';
 
 export const metadata = {
@@ -32,7 +33,7 @@ export default async function AdminDashboard() {
         if (error?.status === 401 || error?.status === 403) {
             authFailed = true;
         } else {
-            console.error('error', error);
+            getLogger().error({ err: error }, '[AdminDashboard] Failed to fetch initial data');
         }
     }
 
@@ -40,7 +41,7 @@ export default async function AdminDashboard() {
         redirect('/login?expired=1');
     }
 
-    // // 3. Serialize to safely pass to Client Component (App Router requirement for Date/ObjectId)
+    // 3. Serialize to safely pass to Client Component (App Router requirement for Date/ObjectId)
     const initialStats = JSON.parse(JSON.stringify(rawStats || {}));
     const initialPackages = JSON.parse(JSON.stringify(rawPackages || []));
 

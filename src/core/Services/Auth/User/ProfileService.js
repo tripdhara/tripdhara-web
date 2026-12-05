@@ -21,21 +21,8 @@ import {
     getUserById,
     getVendorDocumentsBy
 } from '@/core/Helpers/queryHelpers.js';
-import { CATEGORY_MAP } from '@/core/Constants/categories';
+import { CATEGORY_MAP } from '@/core/Constants/categories.js';
 
-const PROFILE_PACKAGE_CATEGORIES = [
-    'homestay',
-    'hotel',
-    'camping',
-    'trekking',
-    'rafting',
-    'bungeeJumping',
-    'vehicleRental',
-    'chardhamTour',
-    'customTrip'
-];
-
-const PACKAGE_STATUS_PROJECTION = PROFILE_PACKAGE_CATEGORIES.map(k => `${k}._id ${k}.isActive ${k}.deletedAt`).join(' ');
 const CHECK_PROFILE_CACHE_TTL_SECONDS = 60;
 
 const normalizeDocStatus = (status) => (status === 'approved' ? VERIFICATION_STATUS.VERIFIED : status);
@@ -288,18 +275,21 @@ class ProfileService {
 
     buildPackageStats(pkg, categorySlugs = []) {
         const packages = {};
+        const seen = new Set();
         let total_items = 0;
         let active_items = 0;
 
         for (const slug of categorySlugs) {
-            // console.log('slug', slug);
             const key = CATEGORY_MAP[slug];
             if (!key) continue;
             const items = (pkg?.[key] || []).filter(item => !item.deletedAt);
             packages[slug] = items.length > 0;
 
-            total_items += items.length;
-            active_items += items.filter(item => item.isActive !== false).length;
+            if (!seen.has(key)) {
+                seen.add(key);
+                total_items += items.length;
+                active_items += items.filter(item => item.isActive !== false).length;
+            }
         }
 
         return { packages, package_summary: { total_items, active_items } };
@@ -316,7 +306,6 @@ class ProfileService {
         }));
         const categorySlugs = (business.category || []).map(c => c.slug).filter(Boolean);
         const { packages, package_summary } = this.buildPackageStats(pkg, categorySlugs);
-        // const { packages, package_summary } = this.buildPackageStats(pkg, business.category);
         const { category_document, hasAllMandatoryVerified } = this.buildCategoryDocuments(
             business.category || [],
             categoryRequirements,
@@ -433,7 +422,7 @@ class ProfileService {
             const vendorObjectId = new mongoose.Types.ObjectId(business._id);
 
             const [pkg, categoryDocuments, categoryRequirements, booking_stats, rating, disputes] = await Promise.all([
-                getPackageBy({ vendor: business._id, deletedAt: null }, projection),
+                schemaKeys.length ? getPackageBy({ vendor: business._id, deletedAt: null }, projection) : null,
                 getVendorDocumentsBy({ vendor: business._id }, 'category_slug document_slug url issue_date expiry_date status rejection_reason'),
                 categorySlugs.length ? getCategoryDocumentsBy({ category_slug: { $in: categorySlugs }, isActive: true }, 'name slug category_slug isMandatory') : [],
                 this.fetchBookingStats(vendorObjectId),
@@ -441,8 +430,6 @@ class ProfileService {
                 this.fetchDisputeStats(vendorObjectId)
             ]);
 
-            // console.log('pkg', pkg);
-            // console.log('categorySlugs', categorySlugs);
             vendor = this.buildVendorData({
                 user,
                 business,

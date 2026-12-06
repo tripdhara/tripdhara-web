@@ -57,7 +57,8 @@ export function packageItemResponse(item, categoryInfo = {}, reviewStats = null,
             average,
             count
         },
-        ...(extraFields.wishlist !== undefined ? { wishlist: Boolean(extraFields.wishlist) } : {})
+        ...(extraFields.wishlist !== undefined ? { wishlist: Boolean(extraFields.wishlist) } : {}),
+        ...(extraFields.document_status !== undefined ? { document_status: extraFields.document_status } : {})
     };
 }
 

@@ -5,7 +5,7 @@
  * Directly aligned with Vendor (VendorSchema) and Package (VendorPackageSchema) models.
  */
 import mongoose from 'mongoose';
-import { getPackageBy, getBusinessByUserId, getReviewsBy, getCategoryBySlug } from '@/core/Helpers/queryHelpers.js';
+import { getPackageBy, getBusinessByUserId, getReviewsBy, getCategoryBySlug, getVendorDocumentsBy, getCategoryDocumentsBy } from '@/core/Helpers/queryHelpers.js';
 import { getLocationPoint } from '@/core/Helpers/addressHelper.js';
 import { calculateDistanceKm } from '@/core/Services/Shared/PackageCore.js';
 import { packageItemResponse } from './packageResponse.js';
@@ -13,6 +13,7 @@ import { paginateArray } from '../queryUtils.js';
 import { schemaKey } from './shared.js';
 import { Package } from '@/core/Models/index.js';
 import { getLogger } from '@/core/Lib/logger.js';
+import { VERIFICATION_STATUS } from '@/core/Constants/index.js';
 
 /**
  * Retrieves, filters, and formats a vendor's package catalog with search, price, geo, and pagination support.
@@ -49,11 +50,13 @@ export async function getVendorPackages(options = {}) {
 
     const vendorId = vendor._id.toString();
     const vendorCategories = (vendor?.category || []).map(({ name, slug, _id }) => ({ name, slug, id: _id.toString() }));
-
+    const categorySlugs = vendorCategories.map(c => c.slug).filter(Boolean);
     // 2. Resolve Vendor Package Catalog & Reviews Concurrently
-    const [catalog, reviews] = await Promise.all([
+    const [catalog, reviews, vendorDocuments, categoryRequirements] = await Promise.all([
         getPackageBy({ user: userId, vendor: vendorId }),
-        getReviewsBy({ vendor: vendor._id, isVisible: true }, 'item.itemId rating')
+        getReviewsBy({ vendor: vendor._id, isVisible: true }, 'item.itemId rating'),
+        getVendorDocumentsBy({ user: userId, vendor: vendor._id }, 'category_slug document_slug status expiry_date'),
+        categorySlugs.length ? getCategoryDocumentsBy({ category_slug: { $in: categorySlugs }, isActive: true }, 'slug category_slug') : []
     ]);
 
     if (!catalog) return isFlat ? paginateArray([], page, limit) : {};
@@ -72,6 +75,42 @@ export async function getVendorPackages(options = {}) {
         }
     }
 
+    const now = new Date();
+    const categoryDocStatusMap = new Map();
+
+    for (const { slug } of vendorCategories) {
+        const reqDocs = (categoryRequirements || []).filter(r => r.category_slug === slug);
+        const catDocs = (vendorDocuments || []).filter(d => d.category_slug === slug);
+
+        const resolveDocStatus = (doc) => {
+            if (!doc) return 'not_uploaded';
+            if (doc.expiry_date && new Date(doc.expiry_date) < now) return 'expired';
+            return doc.status === 'approved' ? VERIFICATION_STATUS.VERIFIED : (doc.status || VERIFICATION_STATUS.PENDING);
+        };
+
+        const statuses = reqDocs.map(req => {
+            const uploaded = catDocs.find(d => d.document_slug === req.slug);
+            return resolveDocStatus(uploaded);
+        });
+
+        // Agar koi uploaded doc master requirements ke bahar ka ho
+        for (const uploaded of catDocs) if (!reqDocs.some(r => r.slug === uploaded.document_slug)) statuses.push(resolveDocStatus(uploaded));
+
+        let docStatus = 'not_uploaded';
+        if (statuses.includes(VERIFICATION_STATUS.REJECTED)) {
+            docStatus = VERIFICATION_STATUS.REJECTED; // 'rejected'
+        } else if (statuses.includes('expired')) {
+            docStatus = 'expired';
+        } else if (statuses.includes(VERIFICATION_STATUS.PENDING)) {
+            docStatus = VERIFICATION_STATUS.PENDING; // 'pending'
+        } else if (statuses.length > 0 && statuses.every(s => s === VERIFICATION_STATUS.VERIFIED)) {
+            docStatus = VERIFICATION_STATUS.VERIFIED; // 'verified'
+        } else if (statuses.includes(VERIFICATION_STATUS.VERIFIED)) {
+            docStatus = VERIFICATION_STATUS.PENDING; // partial uploaded/verified -> 'pending'
+        }
+        categoryDocStatusMap.set(slug, docStatus);
+    }
+
     const flatItems = [];
     const categorizedItems = {};
 
@@ -82,9 +121,7 @@ export async function getVendorPackages(options = {}) {
         // Category filter: skip if category param is specified and doesn't match
         if (category && category !== 'all') {
             const filterCat = category.toLowerCase();
-            if (slug.toLowerCase() !== filterCat && key.toLowerCase() !== filterCat && name.toLowerCase() !== filterCat) {
-                continue;
-            }
+            if (slug.toLowerCase() !== filterCat && key.toLowerCase() !== filterCat && name.toLowerCase() !== filterCat) continue;
         }
 
         categorizedItems[slug] = [];
@@ -98,28 +135,18 @@ export async function getVendorPackages(options = {}) {
             // Price range filter
             if (minPrice && sellingPrice < minPrice) continue;
             if (maxPrice && sellingPrice > maxPrice) continue;
-
-            // Keyword search (query) across title and address/city
-            if (query && !itemTitle.includes(query.toLowerCase()) && !itemAddress.includes(query.toLowerCase())) {
-                continue;
-            }
-
-            // Address filter
-            if (address && !itemAddress.includes(address.toLowerCase())) {
-                continue;
-            }
+            if (query && !itemTitle.includes(query.toLowerCase()) && !itemAddress.includes(query.toLowerCase())) continue;
+            if (address && !itemAddress.includes(address.toLowerCase())) continue;
 
             // Geo distance and radius filter
             const coords = getLocationPoint(item?.location);
             if (lat && lng && coords && coords.length === 2) {
                 const dist = calculateDistanceKm(lat, lng, coords[1], coords[0]);
-                if (radius && dist !== null && dist > radius) {
-                    continue;
-                }
+                if (radius && dist !== null && dist > radius) continue;
             }
 
             // Formatted vendor package item using shared helper
-            const formattedItem = packageItemResponse(item, { name, slug, id }, reviewStatsMap);
+            const formattedItem = packageItemResponse(item, { name, slug, id }, reviewStatsMap, { document_status: categoryDocStatusMap.get(slug) || 'not_uploaded' });
 
             flatItems.push(formattedItem);
             categorizedItems[slug].push(formattedItem);

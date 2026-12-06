@@ -1,9 +1,3 @@
-/**
- * @file vendorPackage.js
- * @module core/Helpers/vendorPackage
- * @description Unified, lightweight engine for retrieving, filtering, and formatting a vendor's package inventory.
- * Directly aligned with Vendor (VendorSchema) and Package (VendorPackageSchema) models.
- */
 import mongoose from 'mongoose';
 import { getPackageBy, getBusinessByUserId, getReviewsBy, getCategoryBySlug, getVendorDocumentsBy, getCategoryDocumentsBy } from '@/core/Helpers/queryHelpers.js';
 import { getLocationPoint } from '@/core/Helpers/addressHelper.js';
@@ -15,27 +9,6 @@ import { Package } from '@/core/Models/index.js';
 import { getLogger } from '@/core/Lib/logger.js';
 import { VERIFICATION_STATUS } from '@/core/Constants/index.js';
 
-/**
- * Retrieves, filters, and formats a vendor's package catalog with search, price, geo, and pagination support.
- * Supports both flat paginated output and category-grouped dictionary output via `isFlat`.
- *
- * @async
- * @param {string} userId - Authenticated user's ObjectId
- * @param {number} [page=1] - 1-indexed page number
- * @param {number} [limit=10] - Items per page (0 returns all)
- * @param {number} [minPrice=0] - Minimum selling price filter
- * @param {number|null} [maxPrice=null] - Maximum selling price filter
- * @param {boolean} [isFlat=true] - Flat output format (true) or categorized dictionary (false)
- * @param {string} [sort=''] - Sort order ('price_asc' | 'price_desc' | 'oldest')
- * @param {string} [query=''] - Keyword search across title, address, and city
- * @param {string} [category=''] - Category filter (slug or key)
- * @param {number|null} [lat=null] - Latitude coordinate for geo-radius filter
- * @param {number|null} [lng=null] - Longitude coordinate for geo-radius filter
- * @param {number|null} [radius=null] - Distance radius in kilometers
- * @param {string} [address=''] - Location/city text filter
- *
- * @returns {Promise<{ items: Array<Object>, pagination: Object } | Object<string, Array<Object>>>}
- */
 export async function getVendorPackages(options = {}) {
     const { userId, page = 1, limit = 10, minPrice = 0, maxPrice = null, format = 'grouped', sort = '', query = '', category = '', lat = null, lng = null, radius = null, address = '' } = options;
 

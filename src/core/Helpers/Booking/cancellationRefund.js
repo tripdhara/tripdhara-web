@@ -79,5 +79,3 @@ export const calculateCancellationRefund = (b, now = Date.now(), options = {}) =
 
     return Math.round(eligiblePool * refundPercentage);
 };
-
-export default calculateCancellationRefund;

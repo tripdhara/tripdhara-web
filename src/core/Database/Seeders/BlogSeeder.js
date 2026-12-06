@@ -394,5 +394,3 @@ The alpine meadows (*Bugyals*) around Chopta and Tungnath fall within the protec
         throw error;
     }
 };
-
-export default seedBlogs;

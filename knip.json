@@ -1,48 +1,103 @@
 {
-  "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": [
-    "src/core/Database/Seeders/Run*.js"
-  ],
-  "project": [
-    "src/**/*.{js,jsx,mjs,css}",
-    "tests/**/*.{js,jsx,mjs}"
-  ],
-  "ignore": [
-    "tests/load/**"
-  ],
-  "ignoreExportsUsedInFile": true,
-  "rules": {
-    "duplicates": "off"
-  },
-  "paths": {
-    "@/core/Controllers/*": ["./src/core/Http/Controllers/*"],
-    "@/core/Models/*": ["./src/core/Models/*"],
-    "@/core/Services/*": ["./src/core/Services/*"],
-    "@/core/Middleware/*": ["./src/core/Http/Middleware/*"],
-    "@/core/Routes/*": ["./src/core/Routes/*"],
-    "@/core/Config/*": ["./src/core/Config/*"],
-    "@/core/Helpers/*": ["./src/core/Helpers/*"],
-    "@/core/Constants/*": ["./src/core/Constants/*"],
-    "@/core/Constants": ["./src/core/Constants/index.js"],
-    "@/core/Seeders/*": ["./src/core/Database/Seeders/*"],
-    "@/core/Lib/*": ["./src/core/Lib/*"],
-    "@/controllers/*": ["./src/core/Http/Controllers/*"],
-    "@/models/*": ["./src/core/Models/*"],
-    "@/services/*": ["./src/core/Services/*"],
-    "@/helpers/*": ["./src/core/Helpers/*"],
-    "@/routes/*": ["./src/core/Routes/*"],
-    "@/config/*": ["./src/core/Config/*"],
-    "@/constants/*": ["./src/core/Constants/*"],
-    "@/constants": ["./src/core/Constants/index.js"],
-    "@/seeders/*": ["./src/core/Database/Seeders/*"],
-    "@/database/*": ["./src/core/Database/*"],
-    "@/middleware/*": ["./src/core/Http/Middleware/*"],
-    "@/lib/*": ["./src/core/Lib/*"],
-    "@/events/*": ["./src/core/Events/*"],
-    "@/components/*": ["./src/app/components/*"],
-    "@/*": ["./src/*"]
-  },
-  "ignoreBinaries": [
-    "del"
-  ]
+    "$schema": "https://unpkg.com/knip@5/schema.json",
+    "entry": [
+        "src/core/Database/Seeders/Run*.js"
+    ],
+    "project": [
+        "src/**/*.{js,jsx,mjs,css}",
+        "tests/**/*.{js,jsx,mjs}"
+    ],
+    "ignore": [
+        "tests/load/**"
+    ],
+    "ignoreExportsUsedInFile": true,
+    "rules": {
+        "duplicates": "off"
+    },
+    "paths": {
+        "@/components/*": [
+            "./src/app/components/*"
+        ],
+        "@/config/*": [
+            "./src/core/Config/*"
+        ],
+        "@/constants": [
+            "./src/core/Constants/index.js"
+        ],
+        "@/constants/*": [
+            "./src/core/Constants/*"
+        ],
+        "@/controllers/*": [
+            "./src/core/Http/Controllers/*"
+        ],
+        "@/core/Config/*": [
+            "./src/core/Config/*"
+        ],
+        "@/core/Constants": [
+            "./src/core/Constants/index.js"
+        ],
+        "@/core/Constants/*": [
+            "./src/core/Constants/*"
+        ],
+        "@/core/Controllers/*": [
+            "./src/core/Http/Controllers/*"
+        ],
+        "@/core/Events/*": [
+            "./src/core/Events/*"
+        ],
+        "@/core/Helpers/*": [
+            "./src/core/Helpers/*"
+        ],
+        "@/core/Lib/*": [
+            "./src/core/Lib/*"
+        ],
+        "@/core/Middleware/*": [
+            "./src/core/Http/Middleware/*"
+        ],
+        "@/core/Models/*": [
+            "./src/core/Models/*"
+        ],
+        "@/core/Routes/*": [
+            "./src/core/Routes/*"
+        ],
+        "@/core/Seeders/*": [
+            "./src/core/Database/Seeders/*"
+        ],
+        "@/core/Services/*": [
+            "./src/core/Services/*"
+        ],
+        "@/database/*": [
+            "./src/core/Database/*"
+        ],
+        "@/events/*": [
+            "./src/core/Events/*"
+        ],
+        "@/helpers/*": [
+            "./src/core/Helpers/*"
+        ],
+        "@/lib/*": [
+            "./src/core/Lib/*"
+        ],
+        "@/middleware/*": [
+            "./src/core/Http/Middleware/*"
+        ],
+        "@/models/*": [
+            "./src/core/Models/*"
+        ],
+        "@/routes/*": [
+            "./src/core/Routes/*"
+        ],
+        "@/seeders/*": [
+            "./src/core/Database/Seeders/*"
+        ],
+        "@/services/*": [
+            "./src/core/Services/*"
+        ],
+        "@/*": [
+            "./src/*"
+        ]
+    },
+    "ignoreBinaries": [
+        "del"
+    ]
 }

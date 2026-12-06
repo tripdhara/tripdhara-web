@@ -11,7 +11,6 @@ const customJestConfig = {
         '!**/*.test.js'
     ],
     moduleNameMapper: {
-        '^chalk$': '<rootDir>/tests/__mocks__/chalkMock.js',
         '\\.jsx$': '<rootDir>/tests/__mocks__/jsxMock.js',
         '^@/models$': '<rootDir>/src/core/Models/index.js',
         '^@/models/(.*)$': '<rootDir>/src/core/Models/$1',

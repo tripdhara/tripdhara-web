@@ -48,28 +48,24 @@ describe('Validation Helper', () => {
     describe('booking Schema', () => {
         test('should fail for invalid dates', () => {
             const data = {
-                catalogId: 'cat1',
-                category: 'pkg',
-                itemId: 'item1',
                 startDate: 'not-a-date',
-                endDate: '2025-01-01',
-                price: 100
+                endDate: '2025-01-01'
             };
             const result = validate(schemas.booking, data);
             expect(result.success).toBe(false);
         });
 
-        test('should pass when catalogId, category, and itemId are omitted', () => {
+        test('should pass with valid startDate and endDate only', () => {
             const data = {
                 startDate: '2026-07-08',
-                endDate: '2026-07-17',
-                price: 100
+                endDate: '2026-07-17'
             };
             const result = validate(schemas.booking, data);
             expect(result.success).toBe(true);
+            expect(result.data).toEqual(data);
         });
 
-        test('should pass and ignore price if price is an object or invalid structure', () => {
+        test('should strip unknown legacy fields like price', () => {
             const data = {
                 startDate: '2026-07-08',
                 endDate: '2026-07-17',
@@ -77,19 +73,52 @@ describe('Validation Helper', () => {
             };
             const result = validate(schemas.booking, data);
             expect(result.success).toBe(true);
+            expect(result.data.price).toBeUndefined();
         });
 
-        test('should pass through extra fields like adults, children, includeMe, and guestDetails', () => {
+        test('should validate units, coupon_code, adults, children, includeMe, and guestDetails', () => {
             const data = {
-                startDate: '2026-07-18',
-                endDate: '2026-07-25',
-                adults: 2,
-                children: 0,
-                includeMe: true,
-                guestDetails: [{ name: 'Priyanka Pandey', phone: '8940940163' }]
+                startDate: '2026-12-15',
+                endDate: '2026-12-17',
+                units: '2',
+                coupon_code: 'WINTER25',
+                adults: '3',
+                children: '0',
+                includeMe: 'false',
+                guestDetails: [{ name: 'Ananya Patel', phone: '9907384136' }]
             };
             const result = validate(schemas.booking, data);
             expect(result.success).toBe(true);
+            expect(result.data).toEqual({
+                startDate: '2026-12-15',
+                endDate: '2026-12-17',
+                units: 2,
+                coupon_code: 'WINTER25',
+                adults: 3,
+                children: 0,
+                includeMe: false,
+                guestDetails: [{ name: 'Ananya Patel', phone: '9907384136' }]
+            });
+        });
+
+        test('should reject invalid adults, negative children, or incomplete guestDetails', () => {
+            expect(validate(schemas.booking, {
+                startDate: '2026-12-15',
+                endDate: '2026-12-17',
+                adults: 0
+            }).success).toBe(false);
+
+            expect(validate(schemas.booking, {
+                startDate: '2026-12-15',
+                endDate: '2026-12-17',
+                children: -1
+            }).success).toBe(false);
+
+            expect(validate(schemas.booking, {
+                startDate: '2026-12-15',
+                endDate: '2026-12-17',
+                guestDetails: [{ name: 'Ananya' }]
+            }).success).toBe(false);
         });
     });
 

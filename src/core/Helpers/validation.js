@@ -71,28 +71,18 @@ export const schemas = {
 
     // Booking Schemas
     booking: z.object({
-        catalogId: z.string().min(1, RESPONSE_MESSAGES.VALIDATION.CATALOG_ID_REQUIRED).optional(),
-        category: z.string().min(1, RESPONSE_MESSAGES.VALIDATION.CATEGORY_REQUIRED).optional(),
-        itemId: z.string().min(1, RESPONSE_MESSAGES.VALIDATION.ITEM_ID_REQUIRED).optional(),
-        startDate: z.string().refine((val) => !isNaN(Date.parse(val)), {
-            message: RESPONSE_MESSAGES.VALIDATION.INVALID_DATE,
-        }),
-        endDate: z.string().refine((val) => !isNaN(Date.parse(val)), {
-            message: RESPONSE_MESSAGES.VALIDATION.INVALID_DATE,
-        }),
-        price: z.preprocess(
-            (val) => {
-                if (typeof val === 'number') return val;
-                if (typeof val === 'string') {
-                    const parsed = parseFloat(val);
-                    return isNaN(parsed) ? undefined : parsed;
-                }
-                return undefined;
-            },
-            z.number().positive('Price must be a positive number').optional()
-        ),
-        totalTravellers: z.coerce.number().int().min(1, 'Minimum 1 traveller required').optional().default(1),
-    }).passthrough(),
+        startDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: RESPONSE_MESSAGES.VALIDATION.INVALID_DATE }),
+        endDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: RESPONSE_MESSAGES.VALIDATION.INVALID_DATE }),
+        units: z.coerce.number().int().min(1, 'Minimum 1 unit required').optional(),
+        adults: z.coerce.number().int().min(1, 'Minimum 1 adult required').optional(),
+        children: z.coerce.number().int().min(0, 'Children count cannot be negative').optional(),
+        includeMe: z.union([z.boolean(), z.literal('true'), z.literal('false')]).transform((val) => val === true || val === 'true').optional(),
+        coupon_code: z.string().trim().max(40).optional(),
+        guestDetails: z.array(z.object({
+            name: z.string().trim().min(1, 'Guest name is required'),
+            phone: z.string().trim().min(1, 'Guest phone is required')
+        })).optional(),
+    }),
 
     paymentVerification: z.object({
         razorpay_order_id: z.string().min(1, 'Razorpay order id is required'),

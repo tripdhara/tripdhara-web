@@ -1,67 +1,101 @@
 import { randomBytes } from 'crypto';
 import mongoose from "mongoose";
 import AppError from "@/core/Helpers/AppError.js";
-import { getUserById } from "@/core/Helpers/queryHelpers.js";
+import { getUserById, getCategoriesBy, getBy } from "@/core/Helpers/queryHelpers.js";
 import InventoryService from "@/core/Services/Traveller/InventoryService.js";
+import MasterService from "@/core/Services/MasterService.js";
 import Booking from "@/core/Models/Booking.js";
+import Coupon from "@/core/Models/Coupon.js";
+import VendorClosure from "@/core/Models/VendorClosure.js";
 import { bookingPayload } from "@/core/Helpers/bookingHelper.js";
 import NotificationService from "@/core/Services/General/NotificationService.js";
 import { getAppConfig } from "@/core/Lib/appConfig.js";
 import { Package } from "@/core/Models/index.js";
 import { schemaKey } from '@/core/Helpers/Package/shared.js';
-import { getCategoriesBy } from '@/core/Helpers/queryHelpers.js';
+import { getLogger } from '@/core/Lib/logger.js';
 import { RESPONSE_MESSAGES, BOOKING_STATUS, PAYMENT_STATUS } from "@/core/Constants/index.js";
 
 const generateBookingCode = () => `TD-${new Date().toISOString().split('T')[0].replace(/-/g, '')}-${randomBytes(4).toString('hex').toUpperCase()}`;
 
-export const initiateBooking = async ({ userId, body, itemId }) => {
-    console.log('body', body);
+const toCent = (num) => Math.round((Number(num) + Number.EPSILON) * 100) / 100;
+
+const resolveCouponDiscount = async (rawCode, taxableAmount, session) => {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) return { appliedCouponCode: null, appliedCouponAmount: 0 };
+    const coupon = await getBy(Coupon, { code }, '', null, { session });
+    if (!coupon || coupon.isActive === false) throw AppError.badRequest("Invalid or inactive coupon code.");
+    if (coupon.expiryDate && new Date(coupon.expiryDate) < new Date()) throw AppError.badRequest("This coupon has expired.");
+    if (coupon.usageLimit > 0 && (coupon.usedCount || 0) >= coupon.usageLimit) throw AppError.badRequest("Coupon usage limit has been reached.");
+    if (coupon.minOrderAmount > 0 && taxableAmount < coupon.minOrderAmount) throw AppError.badRequest(`Minimum order amount of ₹${coupon.minOrderAmount} is required for this coupon.`);
+    let rawDiscount = coupon.discountType === 'percentage' ? taxableAmount * ((Number(coupon.value) || 0) / 100) : (Number(coupon.value) || 0);
+    if (coupon.maxDiscount > 0) rawDiscount = Math.min(rawDiscount, coupon.maxDiscount);
+    const appliedCouponAmount = toCent(Math.min(taxableAmount, Math.max(0, rawDiscount)));
+    return { appliedCouponCode: coupon.code, appliedCouponAmount };
+};
+
+export const initiateBooking = async ({ userId, body = {}, itemId }) => {
     if (!itemId || !mongoose.Types.ObjectId.isValid(itemId)) throw AppError.notFound(RESPONSE_MESSAGES.PACKAGE.NOT_FOUND);
     const targetItemId = new mongoose.Types.ObjectId(itemId);
-    const session = await mongoose.startSession() || null;
 
+    const checkInDate = new Date(body.startDate);
+    const checkOutDate = new Date(body.endDate);
+    if (isNaN(checkInDate.getTime()) || isNaN(checkOutDate.getTime())) throw AppError.badRequest("Invalid startDate or endDate format. Use YYYY-MM-DD.");
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (checkInDate < today) throw AppError.badRequest("Check-in date cannot be in the past.");
+    if (checkOutDate <= checkInDate) throw AppError.badRequest("Check-out date must be after check-in date.");
+
+    const adultsCount = Number(body.adults ?? 1);
+    const childrenCount = Number(body.children ?? 0);
+    const requestedUnits = Number(body.units ?? 1);
+    const isSelfIncluded = body.includeMe ?? true;
+    const guestDetails = body.guestDetails ?? [];
+
+    const session = await mongoose.startSession();
     let finalResponse;
+
     try {
         await session.withTransaction(async () => {
-            const config = await getAppConfig();
-            const checkInDate = new Date(body.startDate);
-            const checkOutDate = new Date(body.endDate);
-            if (isNaN(checkInDate.getTime()) || isNaN(checkOutDate.getTime())) throw AppError.badRequest("Invalid startDate or endDate format. Use YYYY-MM-DD.");
+            const [categories, config] = await Promise.all([
+                getCategoriesBy({ isActive: true }),
+                getAppConfig()
+            ]);
 
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            if (process.env.NODE_ENV !== 'test' && checkInDate < today) throw AppError.badRequest("Check-in date cannot be in the past.");
-            if (checkOutDate <= checkInDate) throw AppError.badRequest("Check-out date must be after check-in date.");
-
-            const categories = await getCategoriesBy({ isActive: true });
-            const orConditions = categories.map(cat => ({ [`${schemaKey(cat.name)}._id`]: targetItemId }));
-
+            if (!Array.isArray(categories) || categories.length === 0) throw AppError.notFound(RESPONSE_MESSAGES.PACKAGE.NOT_FOUND);
+            const categoryKeys = categories.map(cat => ({ cat, key: schemaKey(cat.name) })).filter(({ key }) => Boolean(key));
+            if (categoryKeys.length === 0) throw AppError.notFound(RESPONSE_MESSAGES.PACKAGE.NOT_FOUND);
+            const orConditions = categoryKeys.map(({ key }) => ({ [`${key}._id`]: targetItemId }));
             const pipeline = [
-                { $match: { $or: orConditions } },
+                {
+                    $match: {
+                        $and: [
+                            { $or: [{ deletedAt: null }, { deletedAt: { $exists: false } }] },
+                            { $or: orConditions }
+                        ]
+                    }
+                },
                 { $limit: 1 },
                 {
                     $project: {
                         vendor: 1,
                         items: {
-                            $concatArrays: categories.map(({ _id, name, slug }) => {
-                                const key = schemaKey(name);
-                                return {
-                                    $map: {
-                                        input: { $ifNull: [`$${key}`, []] },
-                                        as: "item",
-                                        in: {
-                                            $mergeObjects: [
-                                                "$$item",
-                                                {
-                                                    category_name: name,
-                                                    category_slug: slug,
-                                                    category_id: { $toString: _id }
-                                                }
-                                            ]
-                                        }
+                            $concatArrays: categoryKeys.map(({ cat: { _id, name, slug }, key }) => ({
+                                $map: {
+                                    input: { $ifNull: [`$${key}`, []] },
+                                    as: "item",
+                                    in: {
+                                        $mergeObjects: [
+                                            "$$item",
+                                            {
+                                                category_name: name,
+                                                category_slug: slug,
+                                                category_id: { $toString: _id }
+                                            }
+                                        ]
                                     }
-                                };
-                            })
+                                }
+                            }))
                         },
                     }
                 },
@@ -69,15 +103,22 @@ export const initiateBooking = async ({ userId, body, itemId }) => {
                 {
                     $match: {
                         "items._id": targetItemId,
-                        "items.isActive": { $ne: false }
+                        "items.isActive": true,
+                        $or: [
+                            { "items.deletedAt": null },
+                            { "items.deletedAt": { $exists: false } }
+                        ]
                     }
                 },
+                { $limit: 1 },
                 {
                     $lookup: {
                         from: 'vendors',
                         localField: 'vendor',
                         foreignField: '_id',
                         pipeline: [
+                            { $match: MasterService.getVendorActiveMatchCriteria() },
+                            { $limit: 1 },
                             {
                                 $project: {
                                     _id: 1,
@@ -128,25 +169,24 @@ export const initiateBooking = async ({ userId, body, itemId }) => {
             if (!result || !result.item) throw AppError.notFound(RESPONSE_MESSAGES.PACKAGE.NOT_FOUND);
 
             const businessDetails = result.business;
-            if (!businessDetails || businessDetails.isApproved === false || businessDetails.isOperating === false) throw AppError.badRequest("This vendor is currently not accepting bookings.");
 
-            let category = result.category_slug;
-            if (result.category_slug === 'bungee-jumping') {
-                category = 'bungeeJumping';
-            } else if (result.category_slug === 'chardham-tour') {
-                category = 'chardhamTour';
-            } else if (result.category_slug === 'bike-scooter-rental') {
-                category = 'vehicleRental';
-            }
+            const [isOperational, isCategoryVerified, overlappingClosure, travellerProfile] = await Promise.all([
+                MasterService.isVendorOperational(businessDetails.id),
+                MasterService.isCategoryVerified(businessDetails.id, result.category_slug),
+                getBy(VendorClosure, { vendor: businessDetails.id, isActive: true, startDate: { $lte: checkOutDate }, endDate: { $gte: checkInDate } }, '_id', null, { session }),
+                getUserById(userId, '', null, { session })
+            ]);
 
+            if (!isOperational || overlappingClosure) throw AppError.badRequest("This vendor is currently closed or unavailable for the selected dates.");
+            if (!isCategoryVerified) throw AppError.badRequest("This package category is currently unavailable for booking.");
+            if (!travellerProfile) throw AppError.notFound(RESPONSE_MESSAGES.USER.NOT_FOUND);
+
+            const category = schemaKey(result.category_name);
             const itemDetails = result.item;
             const pricingRules = itemDetails.pricing || {};
             const bankDetails = businessDetails.bankDetails;
 
-            const travellerProfile = await getUserById(userId, '', null, { session });
-            if (!travellerProfile) throw AppError.notFound(RESPONSE_MESSAGES.USER.NOT_FOUND);
-
-            let itemBaseprice = pricingRules.basePrice || 0;
+            const itemBaseprice = Number(pricingRules.basePrice) || 0;
 
             let itemGST = 0;
             if (pricingRules.gst !== undefined && pricingRules.gst !== null && pricingRules.gst !== '') {
@@ -164,30 +204,27 @@ export const initiateBooking = async ({ userId, body, itemId }) => {
                 itemServiceTax = parseFloat(config?.tax?.service_tax || 0);
             }
 
-            const adultsCount = parseInt(body.adults) || 1;
-            const childrenCount = parseInt(body.children) || 0;
-            const isSelfIncluded = body.includeMe === 'true' || body.includeMe === true;
-            const guestDetails = body.guestDetails || [];
-
             const timeDiff = checkOutDate.getTime() - checkInDate.getTime();
             const totalNights = Math.max(1, Math.round(timeDiff / (1000 * 60 * 60 * 24)));
-            const requestedUnits = parseInt(body.units) > 0 ? parseInt(body.units) : 1;
 
             let calculatedSubTotal = 0;
             let requiredUnits = requestedUnits;
 
             const STAY_CATEGORIES = ['homestay', 'hotel', 'camping'];
-            const ACTIVITY_CATEGORIES = ['trekking', 'rafting', 'bungeeJumping', 'bungee-jumping'];
-            const RENTAL_CATEGORIES = ['bike-scooter-rental', 'chardham-tour', 'vehicleRental', 'chardhamTour'];
+            const ACTIVITY_CATEGORIES = ['trekking', 'rafting', 'bungeeJumping'];
+            const RENTAL_CATEGORIES = ['vehicleRental', 'chardhamTour'];
 
             if (STAY_CATEGORIES.includes(category)) {
-                const maxCapacityPerUnit = parseInt(pricingRules.maxAdults) > 0 ? parseInt(pricingRules.maxAdults) : 2;
+                const maxCapacityPerUnit = parseInt(pricingRules.maxAdults, 10) > 0 ? parseInt(pricingRules.maxAdults, 10) : 2;
                 const unitsByCapacity = Math.ceil(adultsCount / maxCapacityPerUnit);
                 requiredUnits = Math.max(requestedUnits, unitsByCapacity);
-                calculatedSubTotal = itemBaseprice * totalNights * requiredUnits;
+                const maxFreeChildren = (parseInt(pricingRules.maxChildren, 10) || 0) * requiredUnits;
+                const childRate = Number(pricingRules.childPrice) || 0;
+                const chargeableChildren = childrenCount > maxFreeChildren ? childrenCount - maxFreeChildren : 0;
+                calculatedSubTotal = (itemBaseprice * totalNights * requiredUnits) + (childRate * chargeableChildren * totalNights);
             } else if (ACTIVITY_CATEGORIES.includes(category)) {
-                const maxFreeChildren = parseInt(pricingRules.maxChildren) || 0;
-                const childRate = pricingRules.childPrice || 0;
+                const maxFreeChildren = parseInt(pricingRules.maxChildren, 10) || 0;
+                const childRate = Number(pricingRules.childPrice) || 0;
                 const chargeableChildren = childrenCount > maxFreeChildren ? childrenCount - maxFreeChildren : 0;
                 calculatedSubTotal = (itemBaseprice * adultsCount) + (childRate * chargeableChildren);
                 requiredUnits = adultsCount + childrenCount;
@@ -197,40 +234,52 @@ export const initiateBooking = async ({ userId, body, itemId }) => {
                 calculatedSubTotal = itemBaseprice * requiredUnits * durationMultiplier;
             }
 
-            const toCent = (num) => Math.round((Number(num) + Number.EPSILON) * 100) / 100;
-
             calculatedSubTotal = toCent(calculatedSubTotal);
-            let d = pricingRules.discountType;
+            const discountType = pricingRules.discountType;
             let discountAmount = 0;
-            if (d === "percentage") {
-                discountAmount = calculatedSubTotal * ((pricingRules.discount || 0) / 100);
-            } else if (d === "flat") {
-                discountAmount = pricingRules.discount || 0;
+            if (discountType === "percentage") {
+                discountAmount = calculatedSubTotal * ((Number(pricingRules.discount) || 0) / 100);
+            } else if (discountType === "flat") {
+                discountAmount = Number(pricingRules.discount) || 0;
             }
 
             const appliedDiscount = toCent(discountAmount);
             const taxableAmount = Math.max(0, toCent(calculatedSubTotal - appliedDiscount));
 
+            const { appliedCouponCode, appliedCouponAmount } = await resolveCouponDiscount(
+                body.coupon_code,
+                taxableAmount,
+                session
+            );
+
+            const postCouponTaxable = Math.max(0, toCent(taxableAmount - appliedCouponAmount));
+
             let tax = 0;
-            if (itemGST) tax = taxableAmount * (itemGST / 100);
+            if (itemGST) tax = postCouponTaxable * (itemGST / 100);
             const calculatedTax = toCent(tax);
 
             let serviceFee = 0;
             if (itemServiceTax) {
-                const baseServiceFee = taxableAmount * (itemServiceTax / 100);
+                const baseServiceFee = postCouponTaxable * (itemServiceTax / 100);
                 const gstOnServiceFee = baseServiceFee * ((config?.tax?.gst || 18) / 100);
                 serviceFee = baseServiceFee + gstOnServiceFee;
             }
             const appliedServiceFee = toCent(serviceFee);
 
             const baseAmount = itemBaseprice || 0;
-            const appliedCouponCode = null;
-            const appliedCouponAmount = 0;
             const appliedTaxRate = itemGST || 0;
-            const grandTotal = Math.max(0, toCent(calculatedSubTotal + calculatedTax + appliedServiceFee - appliedDiscount - appliedCouponAmount));
+            const grandTotal = Math.max(0, toCent(postCouponTaxable + calculatedTax + appliedServiceFee));
 
             // Inventory check
-            const availabilityStatus = await InventoryService.checkAvailabilityRange(businessDetails.id, itemId, category, checkInDate, checkOutDate, requiredUnits);
+            const availabilityStatus = await InventoryService.checkAvailabilityRange(
+                businessDetails.id,
+                itemId,
+                category,
+                checkInDate,
+                checkOutDate,
+                requiredUnits,
+                session
+            );
             if (!availabilityStatus.available) throw AppError.badRequest(RESPONSE_MESSAGES.BOOKING.SLOTS_NOT_AVAILABLE);
 
             let newBooking;
@@ -272,7 +321,7 @@ export const initiateBooking = async ({ userId, body, itemId }) => {
                             subTotal: calculatedSubTotal,
                             discount: appliedDiscount,
                             coupon: appliedCouponCode,
-                            couponAmount: Math.round(appliedCouponAmount),
+                            couponAmount: appliedCouponAmount,
                             taxRate: appliedTaxRate,
                             serviceFee: appliedServiceFee,
                             tax: calculatedTax,
@@ -315,7 +364,16 @@ export const initiateBooking = async ({ userId, body, itemId }) => {
                 }
             }
 
-            const finalCheck = await InventoryService.checkAvailabilityRange(businessDetails.id, itemId, category, checkInDate, checkOutDate, requiredUnits, session, newBooking._id);
+            const finalCheck = await InventoryService.checkAvailabilityRange(
+                businessDetails.id,
+                itemId,
+                category,
+                checkInDate,
+                checkOutDate,
+                requiredUnits,
+                session,
+                newBooking._id
+            );
             if (!finalCheck.available) throw AppError.conflict(`Inventory Conflict: Slots became unavailable.`);
 
             const bookingObj = newBooking.toObject ? newBooking.toObject() : newBooking;
@@ -328,7 +386,7 @@ export const initiateBooking = async ({ userId, body, itemId }) => {
         });
 
         // Trigger side effect notification only after transaction commits successfully
-        if (finalResponse?.bookingId) NotificationService.notifyBookingStatus(finalResponse.bookingId, 'created');
+        if (finalResponse?.bookingId) Promise.resolve(NotificationService.notifyBookingStatus(finalResponse.bookingId, 'created')).catch(err => getLogger().error({ err, bookingId: finalResponse.bookingId }, 'Failed to dispatch booking created notification'));
         return finalResponse?.payload;
     } catch (error) {
         throw (error instanceof AppError ? error : AppError.badRequest(error.message || 'Booking failed'));

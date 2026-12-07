@@ -1,360 +1,539 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '@/core/Api/index.js';
 import { useToast } from '@/components/ui/ToastContext.js';
-import { Megaphone, Image as ImageIcon, Tag, Plus, Trash2, Calendar, Link2, DollarSign } from 'lucide-react';
+import { Megaphone, Image as ImageIcon, Tag, Plus, Trash2, Calendar, Link2, DollarSign, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function MarketingClientWrapper({ initialBanners, initialCoupons }) {
-  const [activeTab, setActiveTab] = useState('banners');
+    const [activeTab, setActiveTab] = useState('banners');
 
-  return (
-    <div className="p-8 max-w-7xl mx-auto min-h-[80vh]">
-      <div className="flex flex-col md:flex-row md:justify-between md:items-center mb-6 gap-4 border-b border-white/10 pb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-3">
-            <Megaphone className="w-7 h-7 text-indigo-400 opacity-80" /> Marketing & Promotions
-          </h1>
-          <p className="text-xs font-mono text-slate-500 tracking-widest uppercase mt-2">Campaigns & Offers Control</p>
+    return (
+        <div className="p-8 max-w-7xl mx-auto min-h-[80vh]">
+            <div className="flex flex-col md:flex-row md:justify-between md:items-center mb-6 gap-4 border-b border-white/10 pb-6">
+                <div>
+                    <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-3">
+                        <Megaphone className="w-7 h-7 text-indigo-400 opacity-80" /> Marketing & Promotions
+                    </h1>
+                    <p className="text-xs font-mono text-slate-500 tracking-widest uppercase mt-2">Campaigns & Offers Control</p>
+                </div>
+            </div>
+
+            <div className="flex gap-2 mb-8 bg-[#111116] p-1.5 rounded-xl border border-white/5 shadow-[0_0_20px_rgba(0,0,0,0.5)] w-fit">
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('banners')}
+                    className={`px-6 py-2.5 text-xs font-mono tracking-widest uppercase rounded-lg transition-all flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${activeTab === 'banners' ? 'bg-indigo-500/20 text-indigo-400 font-bold border border-indigo-500/30 shadow-[0_0_10px_rgba(99,102,241,0.2)]' : 'text-slate-500 hover:text-slate-300 hover:bg-white/5 border border-transparent'}`}
+                >
+                    <ImageIcon className="w-4 h-4" /> Home Banners
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('coupons')}
+                    className={`px-6 py-2.5 text-xs font-mono tracking-widest uppercase rounded-lg transition-all flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-400 ${activeTab === 'coupons' ? 'bg-pink-500/20 text-pink-400 font-bold border border-pink-500/30 shadow-[0_0_10px_rgba(236,72,153,0.2)]' : 'text-slate-500 hover:text-slate-300 hover:bg-white/5 border border-transparent'}`}
+                >
+                    <Tag className="w-4 h-4" /> Coupon Codes
+                </button>
+            </div>
+
+            <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3 }}
+            >
+                {activeTab === 'banners' ? <BannersManager initialBanners={initialBanners} /> : <CouponsManager initialCoupons={initialCoupons} />}
+            </motion.div>
         </div>
-      </div>
-
-      <div className="flex gap-2 mb-8 bg-[#111116] p-1.5 rounded-xl border border-white/5 shadow-[0_0_20px_rgba(0,0,0,0.5)] w-fit">
-        <button
-          onClick={() => setActiveTab('banners')}
-          className={`px-6 py-2.5 text-xs font-mono tracking-widest uppercase rounded-lg transition-all flex items-center gap-2 ${activeTab === 'banners' ? 'bg-indigo-500/20 text-indigo-400 font-bold border border-indigo-500/30 shadow-[0_0_10px_rgba(99,102,241,0.2)]' : 'text-slate-500 hover:text-slate-300 hover:bg-white/5 border border-transparent'}`}
-        >
-          <ImageIcon className="w-4 h-4" /> Home Banners
-        </button>
-        <button
-          onClick={() => setActiveTab('coupons')}
-          className={`px-6 py-2.5 text-xs font-mono tracking-widest uppercase rounded-lg transition-all flex items-center gap-2 ${activeTab === 'coupons' ? 'bg-pink-500/20 text-pink-400 font-bold border border-pink-500/30 shadow-[0_0_10px_rgba(236,72,153,0.2)]' : 'text-slate-500 hover:text-slate-300 hover:bg-white/5 border border-transparent'}`}
-        >
-          <Tag className="w-4 h-4" /> Coupon Codes
-        </button>
-      </div>
-
-      <motion.div
-        key={activeTab}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-      >
-        {activeTab === 'banners' ? <BannersManager initialBanners={initialBanners} /> : <CouponsManager initialCoupons={initialCoupons} />}
-      </motion.div>
-    </div>
-  );
+    );
 }
 
 function BannersManager({ initialBanners }) {
-  const router = useRouter();
-  const [banners, setBanners] = useState(initialBanners);
-  const [newBanner, setNewBanner] = useState({ title: '', imageUrl: '', linkUrl: '', position: 0 });
-  const [isSaving, setIsSaving] = useState(false);
-  const toast = useToast();
+    const router = useRouter();
+    const formId = useId();
+    const [banners, setBanners] = useState(initialBanners);
+    const [newBanner, setNewBanner] = useState({ title: '', imageUrl: '', linkUrl: '', position: 0 });
+    const [isSaving, setIsSaving] = useState(false);
+    const toast = useToast();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSaving(true);
-    try {
-      const payload = { ...newBanner, position: newBanner.position || 0 };
-      const data = await api.admin.marketing.banners.add(payload);
-      if (data.success) {
-        setBanners(prev => [data.data.banner, ...prev].sort((a, b) => a.position - b.position));
-        setNewBanner({ title: '', imageUrl: '', linkUrl: '', position: 0 });
-        router.refresh();
-      }
-    } catch (e) {
-      toast("Error creating banner.", "error");
-    } finally {
-      setIsSaving(false);
-    }
-  };
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setIsSaving(true);
+        try {
+            const payload = { ...newBanner, position: newBanner.position || 0 };
+            const data = await api.admin.marketing.banners.add(payload);
+            if (data.success) {
+                setBanners(prev => [data.data.banner, ...prev].sort((a, b) => a.position - b.position));
+                setNewBanner({ title: '', imageUrl: '', linkUrl: '', position: 0 });
+                toast("Banner created successfully.", "success");
+                router.refresh();
+            }
+        } catch (err) {
+            toast(err?.message || "Error creating banner.", "error");
+        } finally {
+            setIsSaving(false);
+        }
+    };
 
-  const handleDelete = async (id) => {
-    if (!confirm("Delete this banner from the matrix?")) return;
-    try {
-      await api.admin.marketing.banners.delete(id);
-      setBanners(prev => prev.filter(b => b._id !== id));
-      router.refresh();
-    } catch (e) {
-      toast(e?.message || "Error deleting banner.", "error");
-    }
-  };
+    const handleDelete = async (id) => {
+        if (!confirm("Delete this banner from the matrix?")) return;
+        try {
+            await api.admin.marketing.banners.delete(id);
+            setBanners(prev => prev.filter(b => b._id !== id));
+            router.refresh();
+        } catch (err) {
+            toast(err?.message || "Error deleting banner.", "error");
+        }
+    };
 
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-      {/* Form Section */}
-      <div className="lg:col-span-1">
-        <div className="bg-[#111116] p-6 rounded-2xl shadow-[0_0_30px_rgba(0,0,0,0.5)] border border-white/10 flex flex-col relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none"></div>
-          <h3 className="text-sm font-mono tracking-widest text-indigo-400 uppercase flex items-center gap-2 mb-6">
-            <Plus className="w-4 h-4" /> Add Banner
-          </h3>
-          <form onSubmit={handleSubmit} className="space-y-4 relative z-10">
-            <div>
-              <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5">Title <span className="text-rose-500">*</span></label>
-              <input
-                className="w-full bg-black/40 px-4 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 focus:ring-1 focus:ring-indigo-500/50 focus:border-indigo-500/50 outline-none transition-all placeholder:text-slate-600"
-                value={newBanner.title}
-                onChange={e => setNewBanner({ ...newBanner, title: e.target.value })}
-                placeholder="Summer Edition"
-                required
-              />
+    return (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Form Section */}
+            <div className="lg:col-span-1">
+                <div className="bg-[#111116] p-6 rounded-2xl shadow-[0_0_30px_rgba(0,0,0,0.5)] border border-white/10 flex flex-col relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none"></div>
+                    <h3 id={`${formId}-banner-heading`} className="text-sm font-mono tracking-widest text-indigo-400 uppercase flex items-center gap-2 mb-6">
+                        <Plus className="w-4 h-4" /> Add Banner
+                    </h3>
+                    <form onSubmit={handleSubmit} aria-labelledby={`${formId}-banner-heading`} className="space-y-4 relative z-10">
+                        <div>
+                            <label htmlFor={`${formId}-banner-title`} className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5">Title <span className="text-rose-500" aria-hidden="true">*</span></label>
+                            <input
+                                id={`${formId}-banner-title`}
+                                name="title"
+                                className="w-full bg-black/40 px-4 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-500/50 transition-all placeholder:text-slate-600 user-invalid:border-rose-500/70"
+                                value={newBanner.title}
+                                onChange={e => setNewBanner({ ...newBanner, title: e.target.value })}
+                                placeholder="Summer Edition"
+                                minLength={2}
+                                required
+                            />
+                        </div>
+                        <div>
+                            <label htmlFor={`${formId}-banner-image`} className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5">Image URL <span className="text-rose-500" aria-hidden="true">*</span></label>
+                            <div className="relative">
+                                <ImageIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-500" />
+                                <input
+                                    id={`${formId}-banner-image`}
+                                    name="imageUrl"
+                                    type="url"
+                                    className="w-full bg-black/40 pl-10 pr-4 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-500/50 transition-all placeholder:text-slate-600 font-mono user-invalid:border-rose-500/70"
+                                    required
+                                    autoCorrect="off"
+                                    autoCapitalize="none"
+                                    spellCheck={false}
+                                    value={newBanner.imageUrl}
+                                    onChange={e => setNewBanner({ ...newBanner, imageUrl: e.target.value })}
+                                    placeholder="https://..."
+                                />
+                            </div>
+                        </div>
+                        <div>
+                            <label htmlFor={`${formId}-banner-link`} className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5">Deep Link / Target URL</label>
+                            <div className="relative">
+                                <Link2 className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-500" />
+                                <input
+                                    id={`${formId}-banner-link`}
+                                    name="linkUrl"
+                                    type="url"
+                                    className="w-full bg-black/40 pl-10 pr-4 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-500/50 transition-all placeholder:text-slate-600 font-mono"
+                                    autoCorrect="off"
+                                    autoCapitalize="none"
+                                    spellCheck={false}
+                                    value={newBanner.linkUrl}
+                                    onChange={e => setNewBanner({ ...newBanner, linkUrl: e.target.value })}
+                                    placeholder="https://..."
+                                />
+                            </div>
+                        </div>
+                        <div>
+                            <label htmlFor={`${formId}-banner-position`} className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5">Sort Position</label>
+                            <input
+                                id={`${formId}-banner-position`}
+                                name="position"
+                                className="w-full bg-black/40 px-4 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-500/50 transition-all placeholder:text-slate-600 font-mono"
+                                type="number"
+                                value={newBanner.position}
+                                onChange={e => setNewBanner({ ...newBanner, position: e.target.value ? parseInt(e.target.value, 10) : 0 })}
+                            />
+                        </div>
+                        <button
+                            type="submit"
+                            disabled={isSaving}
+                            className={`w-full py-3 mt-2 text-white font-mono text-xs uppercase tracking-wider rounded-lg transition-all shadow-[0_0_15px_rgba(99,102,241,0.2)] border flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${isSaving ? 'bg-indigo-600/50 border-indigo-500/20 cursor-not-allowed' : 'bg-indigo-600/20 border-indigo-500/40 hover:bg-indigo-600/40 text-indigo-100 hover:shadow-[0_0_20px_rgba(99,102,241,0.4)]'}`}
+                        >
+                            {isSaving ? 'Deploying...' : 'Deploy Banner'}
+                        </button>
+                    </form>
+                </div>
             </div>
-            <div>
-              <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5">Image URL <span className="text-rose-500">*</span></label>
-              <div className="relative">
-                <ImageIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input
-                  className="w-full bg-black/40 pl-10 pr-4 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 focus:ring-1 focus:ring-indigo-500/50 focus:border-indigo-500/50 outline-none transition-all placeholder:text-slate-600 font-mono"
-                  required
-                  value={newBanner.imageUrl}
-                  onChange={e => setNewBanner({ ...newBanner, imageUrl: e.target.value })}
-                  placeholder="https://..."
-                />
-              </div>
+
+            {/* List Section */}
+            <div className="lg:col-span-2 space-y-4">
+                {banners.map(banner => (
+                    <motion.div
+                        initial={{ x: 20, opacity: 0 }}
+                        animate={{ x: 0, opacity: 1 }}
+                        key={banner._id}
+                        className="bg-[#111116] p-4 rounded-xl shadow-[0_0_20px_rgba(0,0,0,0.5)] border border-white/10 hover:border-indigo-500/30 transition-colors flex gap-5 items-center group relative overflow-hidden"
+                    >
+                        <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-gradient-to-b from-indigo-500/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                        <div className="w-40 h-24 bg-black/50 rounded-lg overflow-hidden flex-shrink-0 border border-white/5 relative group/img">
+                            <img src={banner.imageUrl} alt="" className="w-full h-full object-cover group-hover/img:scale-110 group-hover/img:opacity-80 transition-all duration-700 opacity-80 mix-blend-luminosity" />
+                            <div className="absolute top-1 left-1 bg-black/60 backdrop-blur-md px-1.5 py-0.5 rounded text-[8px] font-mono text-slate-300 border border-white/10">POS: {banner.position || 0}</div>
+                        </div>
+                        <div className="flex-1">
+                            <div className="font-bold text-slate-200 text-sm group-hover:text-indigo-400 transition-colors">{banner.title || 'Untitled Banner Artifact'}</div>
+                            <div className="text-[10px] font-mono text-slate-500 mt-2 truncate max-w-sm flex items-center gap-1.5">
+                                <Link2 className="w-3 h-3 text-slate-600" /> {banner.linkUrl || banner.link || 'Empty Vector'}
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => handleDelete(banner._id)}
+                            aria-label={`Delete banner ${banner.title || ''}`.trim()}
+                            className="text-slate-500 hover:text-rose-400 p-2 rounded-lg bg-white/5 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-all shadow-sm focus-visible:outline-2 focus-visible:outline-rose-400"
+                        >
+                            <Trash2 className="w-4 h-4" />
+                        </button>
+                    </motion.div>
+                ))}
+                {banners.length === 0 && (
+                    <div className="text-center py-16 text-xs font-mono tracking-widest uppercase text-slate-500 bg-[#111116] rounded-2xl border border-white/5 border-dashed">
+                        NULL OUTPUT: No banners active.
+                    </div>
+                )}
             </div>
-            <div>
-              <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5">Deep Link / Target URL</label>
-              <div className="relative">
-                <Link2 className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input
-                  className="w-full bg-black/40 pl-10 pr-4 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 focus:ring-1 focus:ring-indigo-500/50 focus:border-indigo-500/50 outline-none transition-all placeholder:text-slate-600 font-mono"
-                  value={newBanner.linkUrl}
-                  onChange={e => setNewBanner({ ...newBanner, linkUrl: e.target.value })}
-                  placeholder="https://..."
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5">Sort Position</label>
-              <input
-                className="w-full bg-black/40 px-4 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 focus:ring-1 focus:ring-indigo-500/50 focus:border-indigo-500/50 outline-none transition-all placeholder:text-slate-600 font-mono"
-                type="number"
-                value={newBanner.position}
-                onChange={e => setNewBanner({ ...newBanner, position: e.target.value ? parseInt(e.target.value) : 0 })}
-              />
-            </div>
-            <button
-              disabled={isSaving}
-              className={`w-full py-3 mt-2 text-white font-mono text-xs uppercase tracking-wider rounded-lg transition-all shadow-[0_0_15px_rgba(99,102,241,0.2)] border flex items-center justify-center gap-2 ${isSaving ? 'bg-indigo-600/50 border-indigo-500/20 cursor-not-allowed' : 'bg-indigo-600/20 border-indigo-500/40 hover:bg-indigo-600/40 text-indigo-100 hover:shadow-[0_0_20px_rgba(99,102,241,0.4)]'}`}
-            >
-              {isSaving ? 'Deploying...' : 'Deploy Banner'}
-            </button>
-          </form>
         </div>
-      </div>
-
-      {/* List Section */}
-      <div className="lg:col-span-2 space-y-4">
-        {banners.map(banner => (
-          <motion.div
-            initial={{ x: 20, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            key={banner._id}
-            className="bg-[#111116] p-4 rounded-xl shadow-[0_0_20px_rgba(0,0,0,0.5)] border border-white/10 hover:border-indigo-500/30 transition-colors flex gap-5 items-center group relative overflow-hidden"
-          >
-            <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-gradient-to-b from-indigo-500/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-            <div className="w-40 h-24 bg-black/50 rounded-lg overflow-hidden flex-shrink-0 border border-white/5 relative group/img">
-              <img src={banner.imageUrl} alt="" className="w-full h-full object-cover group-hover/img:scale-110 group-hover/img:opacity-80 transition-all duration-700 opacity-80 mix-blend-luminosity" />
-              <div className="absolute top-1 left-1 bg-black/60 backdrop-blur-md px-1.5 py-0.5 rounded text-[8px] font-mono text-slate-300 border border-white/10">POS: {banner.position || 0}</div>
-            </div>
-            <div className="flex-1">
-              <div className="font-bold text-slate-200 text-sm group-hover:text-indigo-400 transition-colors">{banner.title || 'Untitled Banner Artifact'}</div>
-              <div className="text-[10px] font-mono text-slate-500 mt-2 truncate max-w-sm flex items-center gap-1.5">
-                <Link2 className="w-3 h-3 text-slate-600" /> {banner.linkUrl || 'Empty Vector'}
-              </div>
-            </div>
-            <button
-              onClick={() => handleDelete(banner._id)}
-              className="text-slate-500 hover:text-rose-400 p-2 rounded-lg bg-white/5 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-all shadow-sm"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </motion.div>
-        ))}
-        {banners.length === 0 && (
-          <div className="text-center py-16 text-xs font-mono tracking-widest uppercase text-slate-500 bg-[#111116] rounded-2xl border border-white/5 border-dashed">
-            NULL OUTPUT: No banners active.
-          </div>
-        )}
-      </div>
-    </div>
-  );
+    );
 }
 
+const validateCouponField = (field, state) => {
+    if (field === 'code') {
+        const trimmed = (state.code || '').trim();
+        if (trimmed.length < 3) return 'Enter a coupon code with at least 3 characters.';
+        if (trimmed.length > 40) return 'Coupon code cannot exceed 40 characters.';
+        return '';
+    }
+    if (field === 'value') {
+        const num = Number(state.value);
+        if (!Number.isFinite(num) || num <= 0) return 'Enter a discount value greater than 0.';
+        if (state.discountType === 'percentage' && num > 100) return 'Percentage discount cannot exceed 100%.';
+        return '';
+    }
+    if (field === 'usageLimit') {
+        const num = Number(state.usageLimit);
+        if (state.usageLimit !== '' && (!Number.isInteger(num) || num < 0)) return 'Max uses must be 0 or a positive whole number.';
+        return '';
+    }
+    if (field === 'expiryDate') {
+        if (!state.expiryDate || isNaN(Date.parse(state.expiryDate))) return 'Select a valid expiry date.';
+        return '';
+    }
+    return '';
+};
+
 function CouponsManager({ initialCoupons }) {
-  const router = useRouter();
-  const [coupons, setCoupons] = useState(initialCoupons);
-  const [newCoupon, setNewCoupon] = useState({ code: '', discountType: 'percentage', discountValue: 0, maxUses: 0, expiryDate: '' });
-  const [isSaving, setIsSaving] = useState(false);
-  const toast = useToast();
+    const router = useRouter();
+    const formId = useId();
+    const codeInputRef = useRef(null);
+    const valueInputRef = useRef(null);
+    const usageLimitInputRef = useRef(null);
+    const expiryInputRef = useRef(null);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSaving(true);
-    try {
-      const payload = { ...newCoupon, discountValue: newCoupon.discountValue || 0, maxUses: newCoupon.maxUses || 0 };
-      const data = await api.admin.marketing.coupons.create(payload);
-      if (data.success) {
-        setCoupons(prev => [data.data.coupon, ...prev]);
-        setNewCoupon({ code: '', discountType: 'percentage', discountValue: 0, maxUses: 0, expiryDate: '' });
-        router.refresh();
-      }
-    } catch (e) {
-      toast("Error creating coupon.", "error");
-    } finally {
-      setIsSaving(false);
-    }
-  };
+    const [coupons, setCoupons] = useState(initialCoupons);
+    const [newCoupon, setNewCoupon] = useState({ code: '', discountType: 'percentage', value: '', usageLimit: 0, expiryDate: '' });
+    const [touched, setTouched] = useState({});
+    const [fieldErrors, setFieldErrors] = useState({});
+    const [statusMessage, setStatusMessage] = useState('');
+    const [isSaving, setIsSaving] = useState(false);
+    const toast = useToast();
 
-  const handleDelete = async (id) => {
-    if (!confirm("Delete this coupon code?")) return;
-    try {
-      await api.admin.marketing.coupons.delete(id);
-      setCoupons(prev => prev.filter(c => c._id !== id));
-      router.refresh();
-    } catch (e) {
-      toast(e?.message || "Error deleting coupon.", "error");
-    }
-  };
+    const handleFieldChange = (field, nextVal) => {
+        const nextState = { ...newCoupon, [field]: nextVal };
+        setNewCoupon(nextState);
+        if (fieldErrors[field]) {
+            setFieldErrors(prev => ({ ...prev, [field]: validateCouponField(field, nextState) }));
+        }
+        if (field === 'discountType' && fieldErrors.value) {
+            setFieldErrors(prev => ({ ...prev, value: validateCouponField('value', nextState) }));
+        }
+    };
 
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-      <div className="lg:col-span-1">
-        <div className="bg-[#111116] p-6 rounded-2xl shadow-[0_0_30px_rgba(0,0,0,0.5)] border border-white/10 flex flex-col relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-pink-500/5 rounded-full blur-3xl pointer-events-none"></div>
-          <h3 className="text-sm font-mono tracking-widest text-pink-400 uppercase flex items-center gap-2 mb-6">
-            <Plus className="w-4 h-4" /> Generate Coupon
-          </h3>
-          <form onSubmit={handleSubmit} className="space-y-4 relative z-10">
-            <div>
-              <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5 flex justify-between">
-                <span>Code <span className="text-rose-500">*</span></span>
-              </label>
-              <input
-                className="w-full bg-black/40 px-4 py-2.5 border border-white/10 rounded-lg text-sm text-pink-400 uppercase font-mono tracking-wider focus:ring-1 focus:ring-pink-500/50 focus:border-pink-500/50 outline-none transition-all placeholder:text-slate-600 shadow-[0_0_10px_rgba(236,72,153,0.05) inset]"
-                required
-                value={newCoupon.code}
-                onChange={e => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })}
-                placeholder="SUMMER20"
-              />
+    const handleFieldBlur = (field) => {
+        setTouched(prev => ({ ...prev, [field]: true }));
+        setFieldErrors(prev => ({ ...prev, [field]: validateCouponField(field, newCoupon) }));
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        const errors = {
+            code: validateCouponField('code', newCoupon),
+            value: validateCouponField('value', newCoupon),
+            usageLimit: validateCouponField('usageLimit', newCoupon),
+            expiryDate: validateCouponField('expiryDate', newCoupon)
+        };
+        setFieldErrors(errors);
+        setTouched({ code: true, value: true, usageLimit: true, expiryDate: true });
+
+        const fieldRefs = {
+            code: codeInputRef,
+            value: valueInputRef,
+            usageLimit: usageLimitInputRef,
+            expiryDate: expiryInputRef
+        };
+        const firstInvalid = Object.keys(errors).find(k => Boolean(errors[k]));
+        if (firstInvalid) {
+            fieldRefs[firstInvalid]?.current?.focus();
+            setStatusMessage(errors[firstInvalid]);
+            return;
+        }
+
+        setIsSaving(true);
+        setStatusMessage('');
+        try {
+            const payload = {
+                code: newCoupon.code.trim().toUpperCase(),
+                discountType: newCoupon.discountType,
+                value: Number(newCoupon.value),
+                usageLimit: Number(newCoupon.usageLimit || 0),
+                expiryDate: newCoupon.expiryDate
+            };
+            const data = await api.admin.marketing.coupons.create(payload);
+            if (data.success) {
+                setCoupons(prev => [data.data.coupon, ...prev]);
+                setNewCoupon({ code: '', discountType: 'percentage', value: '', usageLimit: 0, expiryDate: '' });
+                setFieldErrors({});
+                setTouched({});
+                setStatusMessage('Coupon created successfully.');
+                toast("Coupon created successfully.", "success");
+                router.refresh();
+            }
+        } catch (err) {
+            const errMsg = err?.message || "Error creating coupon.";
+            setStatusMessage(errMsg);
+            toast(errMsg, "error");
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handleDelete = async (id) => {
+        if (!confirm("Delete this coupon code?")) return;
+        try {
+            await api.admin.marketing.coupons.delete(id);
+            setCoupons(prev => prev.filter(c => c._id !== id));
+            router.refresh();
+        } catch (err) {
+            toast(err?.message || "Error deleting coupon.", "error");
+        }
+    };
+
+    return (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-1">
+                <div className="bg-[#111116] p-6 rounded-2xl shadow-[0_0_30px_rgba(0,0,0,0.5)] border border-white/10 flex flex-col relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-pink-500/5 rounded-full blur-3xl pointer-events-none"></div>
+                    <h3 id={`${formId}-coupon-heading`} className="text-sm font-mono tracking-widest text-pink-400 uppercase flex items-center gap-2 mb-6">
+                        <Plus className="w-4 h-4" /> Generate Coupon
+                    </h3>
+                    <form onSubmit={handleSubmit} noValidate aria-labelledby={`${formId}-coupon-heading`} className="space-y-4 relative z-10">
+                        <div>
+                            <label htmlFor={`${formId}-coupon-code`} className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5 flex justify-between">
+                                <span>Code <span className="text-rose-500" aria-hidden="true">*</span></span>
+                            </label>
+                            <span id={`${formId}-code-hint`} className="block text-[10px] font-mono text-slate-500 mb-1.5">3–40 characters, uppercase letters & numbers.</span>
+                            <input
+                                ref={codeInputRef}
+                                id={`${formId}-coupon-code`}
+                                name="code"
+                                className={`w-full bg-black/40 px-4 py-2.5 border rounded-lg text-sm text-pink-400 uppercase font-mono tracking-wider focus-visible:outline-2 focus-visible:outline-pink-400 transition-all placeholder:text-slate-600 shadow-[0_0_10px_rgba(236,72,153,0.05) inset] ${touched.code && fieldErrors.code ? 'border-rose-500/70' : 'border-white/10 focus:border-pink-500/50'}`}
+                                required
+                                minLength={3}
+                                maxLength={40}
+                                autoCorrect="off"
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                aria-invalid={touched.code && fieldErrors.code ? 'true' : 'false'}
+                                aria-describedby={touched.code && fieldErrors.code ? `${formId}-code-hint ${formId}-code-error` : `${formId}-code-hint`}
+                                value={newCoupon.code}
+                                onChange={e => handleFieldChange('code', e.target.value.toUpperCase())}
+                                onBlur={() => handleFieldBlur('code')}
+                                placeholder="SUMMER20"
+                            />
+                            {touched.code && fieldErrors.code && (
+                                <p id={`${formId}-code-error`} className="mt-1.5 text-xs text-rose-400 flex items-center gap-1.5">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{fieldErrors.code}</span>
+                                </p>
+                            )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label htmlFor={`${formId}-coupon-type`} className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                                    <Tag className="w-3 h-3 text-slate-500" /> Type
+                                </label>
+                                <select
+                                    id={`${formId}-coupon-type`}
+                                    name="discountType"
+                                    className="w-full bg-black/40 px-3 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 focus-visible:outline-2 focus-visible:outline-pink-400 focus:border-pink-500/50 font-mono"
+                                    value={newCoupon.discountType}
+                                    onChange={e => handleFieldChange('discountType', e.target.value)}
+                                >
+                                    <option value="percentage" className="bg-[#111116]">Percent (%)</option>
+                                    <option value="fixed" className="bg-[#111116]">Fixed (₹)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor={`${formId}-coupon-value`} className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5">Value <span className="text-rose-500" aria-hidden="true">*</span></label>
+                                <input
+                                    ref={valueInputRef}
+                                    id={`${formId}-coupon-value`}
+                                    name="value"
+                                    className={`w-full bg-black/40 px-3 py-2.5 border rounded-lg text-sm text-slate-200 focus-visible:outline-2 focus-visible:outline-pink-400 transition-all font-mono placeholder:text-slate-600 ${touched.value && fieldErrors.value ? 'border-rose-500/70' : 'border-white/10 focus:border-pink-500/50'}`}
+                                    type="number"
+                                    inputMode="decimal"
+                                    min={0.01}
+                                    max={newCoupon.discountType === 'percentage' ? 100 : undefined}
+                                    step="any"
+                                    required
+                                    aria-invalid={touched.value && fieldErrors.value ? 'true' : 'false'}
+                                    aria-describedby={touched.value && fieldErrors.value ? `${formId}-value-error` : undefined}
+                                    value={newCoupon.value}
+                                    onChange={e => handleFieldChange('value', e.target.value)}
+                                    onBlur={() => handleFieldBlur('value')}
+                                    placeholder={newCoupon.discountType === 'percentage' ? '20' : '500'}
+                                />
+                                {touched.value && fieldErrors.value && (
+                                    <p id={`${formId}-value-error`} className="mt-1.5 text-xs text-rose-400 flex items-center gap-1.5">
+                                        <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                        <span>{fieldErrors.value}</span>
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                        <div>
+                            <label htmlFor={`${formId}-coupon-usage`} className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                                <DollarSign className="w-3 h-3 text-slate-500" /> Max Uses (0 = Unlimited)
+                            </label>
+                            <input
+                                ref={usageLimitInputRef}
+                                id={`${formId}-coupon-usage`}
+                                name="usageLimit"
+                                className={`w-full bg-black/40 px-4 py-2.5 border rounded-lg text-sm text-slate-200 focus-visible:outline-2 focus-visible:outline-pink-400 transition-all font-mono placeholder:text-slate-600 ${touched.usageLimit && fieldErrors.usageLimit ? 'border-rose-500/70' : 'border-white/10 focus:border-pink-500/50'}`}
+                                type="number"
+                                min={0}
+                                step={1}
+                                aria-invalid={touched.usageLimit && fieldErrors.usageLimit ? 'true' : 'false'}
+                                aria-describedby={touched.usageLimit && fieldErrors.usageLimit ? `${formId}-usage-error` : undefined}
+                                value={newCoupon.usageLimit}
+                                onChange={e => handleFieldChange('usageLimit', e.target.value === '' ? '' : parseInt(e.target.value, 10))}
+                                onBlur={() => handleFieldBlur('usageLimit')}
+                            />
+                            {touched.usageLimit && fieldErrors.usageLimit && (
+                                <p id={`${formId}-usage-error`} className="mt-1.5 text-xs text-rose-400 flex items-center gap-1.5">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{fieldErrors.usageLimit}</span>
+                                </p>
+                            )}
+                        </div>
+                        <div>
+                            <label htmlFor={`${formId}-coupon-expiry`} className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                                <Calendar className="w-3 h-3 text-slate-500" /> Date of Expiry <span className="text-rose-500" aria-hidden="true">*</span>
+                            </label>
+                            <input
+                                ref={expiryInputRef}
+                                id={`${formId}-coupon-expiry`}
+                                name="expiryDate"
+                                className={`w-full bg-black/40 px-4 py-2.5 border rounded-lg text-sm text-slate-200 focus-visible:outline-2 focus-visible:outline-pink-400 transition-all font-mono color-scheme-dark ${touched.expiryDate && fieldErrors.expiryDate ? 'border-rose-500/70' : 'border-white/10 focus:border-pink-500/50'}`}
+                                type="date"
+                                style={{ colorScheme: "dark" }}
+                                required
+                                aria-invalid={touched.expiryDate && fieldErrors.expiryDate ? 'true' : 'false'}
+                                aria-describedby={touched.expiryDate && fieldErrors.expiryDate ? `${formId}-expiry-error` : undefined}
+                                value={newCoupon.expiryDate}
+                                onChange={e => handleFieldChange('expiryDate', e.target.value)}
+                                onBlur={() => handleFieldBlur('expiryDate')}
+                            />
+                            {touched.expiryDate && fieldErrors.expiryDate && (
+                                <p id={`${formId}-expiry-error`} className="mt-1.5 text-xs text-rose-400 flex items-center gap-1.5">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{fieldErrors.expiryDate}</span>
+                                </p>
+                            )}
+                        </div>
+                        <div role="status" aria-live="polite" className="sr-only">{statusMessage}</div>
+                        <button
+                            type="submit"
+                            disabled={isSaving}
+                            className={`w-full py-3 mt-2 text-white font-mono text-xs uppercase tracking-wider rounded-lg transition-all shadow-[0_0_15px_rgba(236,72,153,0.2)] border flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-400 ${isSaving ? 'bg-pink-600/50 border-pink-500/20 cursor-not-allowed' : 'bg-pink-600/20 border-pink-500/40 hover:bg-pink-600/40 text-pink-100 hover:shadow-[0_0_20px_rgba(236,72,153,0.4)]'}`}
+                        >
+                            {isSaving ? 'Generating...' : 'Generate Code'}
+                        </button>
+                    </form>
+                </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
-                  <Tag className="w-3 h-3 text-slate-500" /> Type
-                </label>
-                <select
-                  className="w-full bg-black/40 px-3 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 outline-none focus:ring-1 focus:ring-pink-500/50 focus:border-pink-500/50 font-mono"
-                  value={newCoupon.discountType}
-                  onChange={e => setNewCoupon({ ...newCoupon, discountType: e.target.value })}
-                >
-                  <option value="percentage" className="bg-[#111116]">Percent (%)</option>
-                  <option value="fixed" className="bg-[#111116]">Fixed (₹)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5">Value <span className="text-rose-500">*</span></label>
-                <input
-                  className="w-full bg-black/40 px-3 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 focus:ring-1 focus:ring-pink-500/50 focus:border-pink-500/50 outline-none transition-all font-mono placeholder:text-slate-600"
-                  type="number"
-                  required
-                  value={newCoupon.discountValue}
-                  onChange={e => setNewCoupon({ ...newCoupon, discountValue: e.target.value ? parseFloat(e.target.value) : 0 })}
-                />
-              </div>
+
+            <div className="lg:col-span-2 space-y-4">
+                {coupons.map(coupon => {
+                    const isExpired = coupon.expiryDate && new Date(coupon.expiryDate) < new Date();
+                    const couponValue = coupon.value ?? coupon.discountValue ?? 0;
+                    const couponUsageLimit = coupon.usageLimit ?? coupon.maxUses ?? 0;
+                    return (
+                        <motion.div
+                            initial={{ x: 20, opacity: 0 }}
+                            animate={{ x: 0, opacity: 1 }}
+                            key={coupon._id}
+                            className={`bg-[#111116] p-5 rounded-2xl shadow-[0_0_20px_rgba(0,0,0,0.5)] border ${isExpired ? 'border-white/5 opacity-60' : 'border-white/10 hover:border-pink-500/30'} flex justify-between items-center group relative overflow-hidden transition-all`}
+                        >
+                            {!isExpired && <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-gradient-to-b from-pink-500/50 to-transparent"></div>}
+
+                            <div className="relative z-10">
+                                <div className="flex items-center gap-4 mb-3">
+                                    <span className="font-mono text-xl font-black text-pink-400 tracking-[0.2em] bg-pink-500/10 px-3 py-1 rounded shadow-[0_0_10px_rgba(236,72,153,0.15)] border border-pink-500/20 group-hover:bg-pink-500/20 transition-colors uppercase">
+                                        {coupon.code}
+                                    </span>
+                                    {isExpired ? (
+                                        <span className="text-[9px] font-mono tracking-widest bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 rounded shadow-sm">EXPIRED</span>
+                                    ) : (
+                                        <span className="text-[9px] font-mono tracking-widest bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded shadow-[0_0_10px_rgba(16,185,129,0.2)] animate-pulse">ACTIVE</span>
+                                    )}
+                                </div>
+                                <div className="text-sm font-medium text-slate-200 flex items-center gap-2">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shadow-[0_0_5px_#6366f1]"></span>
+                                    Reduction: <span className="font-mono font-bold text-indigo-400">{couponValue}{coupon.discountType === 'percentage' ? '%' : '₹'}</span>
+                                </div>
+                                <div className="text-[10px] text-slate-500 mt-2 font-mono uppercase tracking-widest flex items-center gap-1.5">
+                                    <Calendar className="w-3 h-3" /> Terminus: {coupon.expiryDate ? new Date(coupon.expiryDate).toLocaleDateString() : 'N/A'}
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-6 relative z-10 pl-4 border-l border-white/5">
+                                <div className="text-center group-hover:scale-105 transition-transform">
+                                    <div className="text-3xl font-mono font-black text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.2)]">{couponUsageLimit || '∞'}</div>
+                                    <div className="text-[9px] uppercase tracking-widest text-slate-500 font-mono mt-1">Max Uses</div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => handleDelete(coupon._id)}
+                                    aria-label={`Delete coupon ${coupon.code}`}
+                                    className="text-slate-500 hover:text-rose-400 p-2.5 rounded-xl bg-white/5 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-all shadow-sm group-hover:shadow-[0_0_15px_rgba(244,63,94,0.15)] focus-visible:outline-2 focus-visible:outline-rose-400"
+                                    title="Delete Coupon"
+                                >
+                                    <Trash2 className="w-5 h-5" />
+                                </button>
+                            </div>
+                        </motion.div>
+                    );
+                })}
+                {coupons.length === 0 && (
+                    <div className="text-center py-16 text-xs font-mono tracking-widest uppercase text-slate-500 bg-[#111116] rounded-2xl border border-white/5 border-dashed">
+                        NULL OUTPUT: No promo codes found.
+                    </div>
+                )}
             </div>
-            <div>
-              <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
-                <DollarSign className="w-3 h-3 text-slate-500" /> Max Uses
-              </label>
-              <input
-                className="w-full bg-black/40 px-4 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 focus:ring-1 focus:ring-pink-500/50 focus:border-pink-500/50 outline-none transition-all font-mono placeholder:text-slate-600"
-                type="number"
-                value={newCoupon.maxUses}
-                onChange={e => setNewCoupon({ ...newCoupon, maxUses: e.target.value ? parseInt(e.target.value) : 0 })}
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
-                <Calendar className="w-3 h-3 text-slate-500" /> Date of Expiry (Optional)
-              </label>
-              <input
-                className="w-full bg-black/40 px-4 py-2.5 border border-white/10 rounded-lg text-sm text-slate-200 focus:ring-1 focus:ring-pink-500/50 focus:border-pink-500/50 outline-none transition-all font-mono color-scheme-dark"
-                type="date"
-                style={{ colorScheme: "dark" }}
-                value={newCoupon.expiryDate}
-                onChange={e => setNewCoupon({ ...newCoupon, expiryDate: e.target.value })}
-              />
-            </div>
-            <button
-              disabled={isSaving}
-              className={`w-full py-3 mt-2 text-white font-mono text-xs uppercase tracking-wider rounded-lg transition-all shadow-[0_0_15px_rgba(236,72,153,0.2)] border flex items-center justify-center gap-2 ${isSaving ? 'bg-pink-600/50 border-pink-500/20 cursor-not-allowed' : 'bg-pink-600/20 border-pink-500/40 hover:bg-pink-600/40 text-pink-100 hover:shadow-[0_0_20px_rgba(236,72,153,0.4)]'}`}
-            >
-              {isSaving ? 'Generating...' : 'Generate Code'}
-            </button>
-          </form>
         </div>
-      </div>
-
-      <div className="lg:col-span-2 space-y-4">
-        {coupons.map(coupon => {
-          const isExpired = coupon.expiryDate && new Date(coupon.expiryDate) < new Date();
-          return (
-            <motion.div
-              initial={{ x: 20, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              key={coupon._id}
-              className={`bg-[#111116] p-5 rounded-2xl shadow-[0_0_20px_rgba(0,0,0,0.5)] border ${isExpired ? 'border-white/5 opacity-60' : 'border-white/10 hover:border-pink-500/30'} flex justify-between items-center group relative overflow-hidden transition-all`}
-            >
-              {!isExpired && <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-gradient-to-b from-pink-500/50 to-transparent"></div>}
-
-              <div className="relative z-10">
-                <div className="flex items-center gap-4 mb-3">
-                  <span className="font-mono text-xl font-black text-pink-400 tracking-[0.2em] bg-pink-500/10 px-3 py-1 rounded shadow-[0_0_10px_rgba(236,72,153,0.15)] border border-pink-500/20 group-hover:bg-pink-500/20 transition-colors uppercase">
-                    {coupon.code}
-                  </span>
-                  {isExpired ? (
-                    <span className="text-[9px] font-mono tracking-widest bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 rounded shadow-sm">EXPIRED</span>
-                  ) : (
-                    <span className="text-[9px] font-mono tracking-widest bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded shadow-[0_0_10px_rgba(16,185,129,0.2)] animate-pulse">ACTIVE</span>
-                  )}
-                </div>
-                <div className="text-sm font-medium text-slate-200 flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shadow-[0_0_5px_#6366f1]"></span>
-                  Reduction: <span className="font-mono font-bold text-indigo-400">{coupon.discountValue}{coupon.discountType === 'percentage' ? '%' : '₹'}</span>
-                </div>
-                <div className="text-[10px] text-slate-500 mt-2 font-mono uppercase tracking-widest flex items-center gap-1.5">
-                  <Calendar className="w-3 h-3" /> Terminus: {coupon.expiryDate ? new Date(coupon.expiryDate).toLocaleDateString() : 'N/A'}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-6 relative z-10 pl-4 border-l border-white/5">
-                <div className="text-center group-hover:scale-105 transition-transform">
-                  <div className="text-3xl font-mono font-black text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.2)]">{coupon.maxUses || '∞'}</div>
-                  <div className="text-[9px] uppercase tracking-widest text-slate-500 font-mono mt-1">Max Uses</div>
-                </div>
-                <button
-                  onClick={() => handleDelete(coupon._id)}
-                  className="text-slate-500 hover:text-rose-400 p-2.5 rounded-xl bg-white/5 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-all shadow-sm group-hover:shadow-[0_0_15px_rgba(244,63,94,0.15)]"
-                  title="Delete Coupon"
-                >
-                  <Trash2 className="w-5 h-5" />
-                </button>
-              </div>
-            </motion.div>
-          );
-        })}
-        {coupons.length === 0 && (
-          <div className="text-center py-16 text-xs font-mono tracking-widest uppercase text-slate-500 bg-[#111116] rounded-2xl border border-white/5 border-dashed">
-            NULL OUTPUT: No promo codes found.
-          </div>
-        )}
-      </div>
-    </div>
-  );
+    );
 }

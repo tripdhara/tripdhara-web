@@ -290,4 +290,149 @@ describe('Helpers: Booking/booking.js', () => {
             expect.anything()
         );
     });
+
+    it('should keep homestay at 1 unit and add per-adult charge when maxAdults is crossed', async () => {
+        mockPackage.aggregate.mockReturnValue({
+            session: jest.fn().mockResolvedValue(buildAggregateResult({
+                category_slug: 'homestay',
+                category_name: 'Homestay',
+                item: {
+                    id: validItemId,
+                    title: 'Cozy Homestay',
+                    photo: 'https://example.com/photo.jpg',
+                    pricing: { basePrice: 2000, gst: 0, serviceTax: 0, discountType: 'flat', discount: 0, maxAdults: 4, extraBedPrice: 600 },
+                    isActive: true
+                }
+            }))
+        });
+
+        // 3 adults <= maxAdults (4), even if units: 3 is sent, homestay books 1 unit * 2 nights = 4000
+        const withinCapacity = await initiateBooking({
+            userId: validUserId,
+            itemId: validItemId,
+            body: { startDate, endDate, units: 3, adults: 3 }
+        });
+        expect(withinCapacity.occupancy.units).toBe(1);
+        expect(withinCapacity.pricing.subTotal).toBe(4000);
+
+        // 5 adults > maxAdults (4) -> unit stays 1, adds 1 extra adult * 600 * 2 nights = 5200
+        const overflowCapacity = await initiateBooking({
+            userId: validUserId,
+            itemId: validItemId,
+            body: { startDate, endDate, units: 1, adults: 5 }
+        });
+        expect(overflowCapacity.occupancy.units).toBe(1);
+        expect(overflowCapacity.pricing.subTotal).toBe(5200);
+    });
+
+    it('should calculate trekking/rafting/bungeeJumping per adult by days including same-day', async () => {
+        mockPackage.aggregate.mockReturnValue({
+            session: jest.fn().mockResolvedValue(buildAggregateResult({
+                category_slug: 'rafting',
+                category_name: 'Rafting',
+                item: {
+                    id: validItemId,
+                    title: 'Ganga Rafting',
+                    photo: 'https://example.com/photo.jpg',
+                    pricing: { basePrice: 1000, gst: 0, serviceTax: 0, discountType: 'flat', discount: 0 },
+                    isActive: true
+                }
+            }))
+        });
+
+        // Same-day booking (1 day) for 2 adults = 2000
+        const sameDay = await initiateBooking({
+            userId: validUserId,
+            itemId: validItemId,
+            body: { startDate, endDate: startDate, adults: 2 }
+        });
+        expect(sameDay.occupancy.units).toBe(2);
+        expect(sameDay.pricing.subTotal).toBe(2000);
+
+        // 3 inclusive days (startDate..endDate where endDate = startDate + 2) for 2 adults = 6000
+        const multiDay = await initiateBooking({
+            userId: validUserId,
+            itemId: validItemId,
+            body: { startDate, endDate, adults: 2 }
+        });
+        expect(multiDay.occupancy.units).toBe(2);
+        expect(multiDay.pricing.subTotal).toBe(6000);
+    });
+
+    it('should handle vehicleRental/customTrip sharing vs per-unit and maxAdults overflow by days', async () => {
+        mockPackage.aggregate.mockReturnValue({
+            session: jest.fn().mockResolvedValue(buildAggregateResult({
+                category_slug: 'bike-scooter-rental',
+                category_name: 'Bike/Scooter Rental',
+                item: {
+                    id: validItemId,
+                    title: 'Himalayan 450',
+                    photo: 'https://example.com/photo.jpg',
+                    pricing: { basePrice: 1000, gst: 0, serviceTax: 0, discountType: 'flat', discount: 0, maxAdults: 2 },
+                    isActive: true
+                }
+            }))
+        });
+
+        // 2 adults sharing 1 bike (units: 1) over 3 inclusive days = 1 unit, 3000
+        const sharedBike = await initiateBooking({
+            userId: validUserId,
+            itemId: validItemId,
+            body: { startDate, endDate, units: 1, adults: 2 }
+        });
+        expect(sharedBike.occupancy.units).toBe(1);
+        expect(sharedBike.pricing.subTotal).toBe(3000);
+
+        // 3 adults exceeding maxAdults (2) with units: 1 -> auto scales to 2 bikes, 6000
+        const overflowBike = await initiateBooking({
+            userId: validUserId,
+            itemId: validItemId,
+            body: { startDate, endDate, units: 1, adults: 3 }
+        });
+        expect(overflowBike.occupancy.units).toBe(2);
+        expect(overflowBike.pricing.subTotal).toBe(6000);
+
+        // 2 adults wanting per-adult bike (units: 2) -> 2 bikes, 6000
+        const perUnitBike = await initiateBooking({
+            userId: validUserId,
+            itemId: validItemId,
+            body: { startDate, endDate, units: 2, adults: 2 }
+        });
+        expect(perUnitBike.occupancy.units).toBe(2);
+        expect(perUnitBike.pricing.subTotal).toBe(6000);
+    });
+
+    it('should keep chardhamTour at 1 unit and add per-adult charge when maxAdults is crossed', async () => {
+        mockPackage.aggregate.mockReturnValue({
+            session: jest.fn().mockResolvedValue(buildAggregateResult({
+                category_slug: 'chardham-tour',
+                category_name: 'Chardham Tour',
+                item: {
+                    id: validItemId,
+                    title: 'Chardham Yatra',
+                    photo: 'https://example.com/photo.jpg',
+                    pricing: { basePrice: 5000, gst: 0, serviceTax: 0, discountType: 'flat', discount: 0, maxAdults: 4 },
+                    isActive: true
+                }
+            }))
+        });
+
+        // 4 adults <= maxAdults (4), ignores units: 3 -> 1 unit * 3 days = 15000
+        const withinTour = await initiateBooking({
+            userId: validUserId,
+            itemId: validItemId,
+            body: { startDate, endDate, units: 3, adults: 4 }
+        });
+        expect(withinTour.occupancy.units).toBe(1);
+        expect(withinTour.pricing.subTotal).toBe(15000);
+
+        // 5 adults > maxAdults (4) -> unit stays 1, adds 1 extra adult * (5000/4 = 1250) * 3 days = 18750
+        const overflowTour = await initiateBooking({
+            userId: validUserId,
+            itemId: validItemId,
+            body: { startDate, endDate, units: 1, adults: 5 }
+        });
+        expect(overflowTour.occupancy.units).toBe(1);
+        expect(overflowTour.pricing.subTotal).toBe(18750);
+    });
 });

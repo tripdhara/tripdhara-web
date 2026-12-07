@@ -4,6 +4,7 @@ import { DEFAULTS, VERIFICATION_STATUS } from '../Constants/index.js';
 const VendorDocumentSchema = new mongoose.Schema({
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: DEFAULTS.TRUE, index: DEFAULTS.TRUE },
     vendor: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: DEFAULTS.TRUE },
+    itemId: { type: mongoose.Schema.Types.ObjectId, default: DEFAULTS.NULL, index: DEFAULTS.TRUE },
     category_slug: { type: String, required: DEFAULTS.TRUE },
     document_slug: { type: String, required: DEFAULTS.TRUE },
     url: { type: String, required: DEFAULTS.TRUE },

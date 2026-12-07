@@ -44,7 +44,7 @@ export const initiateBooking = async ({ userId, body = {}, itemId }) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     if (checkInDate < today) throw AppError.badRequest("Check-in date cannot be in the past.");
-    if (checkOutDate <= checkInDate) throw AppError.badRequest("Check-out date must be after check-in date.");
+    if (checkOutDate < checkInDate) throw AppError.badRequest("Check-out date must be after check-in date.");
 
     const adultsCount = Number(body.adults ?? 1);
     const childrenCount = Number(body.children ?? 0);
@@ -63,6 +63,8 @@ export const initiateBooking = async ({ userId, body = {}, itemId }) => {
             ]);
 
             if (!Array.isArray(categories) || categories.length === 0) throw AppError.notFound(RESPONSE_MESSAGES.PACKAGE.NOT_FOUND);
+            const processing_fee = config?.tax?.service_tax ?? 2.5;
+
             const categoryKeys = categories.map(cat => ({ cat, key: schemaKey(cat.name) })).filter(({ key }) => Boolean(key));
             if (categoryKeys.length === 0) throw AppError.notFound(RESPONSE_MESSAGES.PACKAGE.NOT_FOUND);
             const orConditions = categoryKeys.map(({ key }) => ({ [`${key}._id`]: targetItemId }));
@@ -150,7 +152,12 @@ export const initiateBooking = async ({ userId, body = {}, itemId }) => {
                                     { $arrayElemAt: ["$items.photos", 0] }
                                 ]
                             },
-                            pricing: "$items.pricing",
+                            pricing: {
+                                $mergeObjects: [
+                                    { $ifNull: ["$items.pricing", {}] },
+                                    { processing_fee }
+                                ]
+                            },
                             isActive: "$items.isActive"
                         },
                         business: {
@@ -183,6 +190,8 @@ export const initiateBooking = async ({ userId, body = {}, itemId }) => {
 
             const category = schemaKey(result.category_name);
             const itemDetails = result.item;
+            console.log('Item Details', itemDetails);
+            console.log('Category Slug', result.category_slug);
             const pricingRules = itemDetails.pricing || {};
             const bankDetails = businessDetails.bankDetails;
 
@@ -205,33 +214,49 @@ export const initiateBooking = async ({ userId, body = {}, itemId }) => {
             }
 
             const timeDiff = checkOutDate.getTime() - checkInDate.getTime();
-            const totalNights = Math.max(1, Math.round(timeDiff / (1000 * 60 * 60 * 24)));
-
-            let calculatedSubTotal = 0;
-            let requiredUnits = requestedUnits;
+            const rawDiffDays = Math.round(timeDiff / (1000 * 60 * 60 * 24));
+            const totalNights = Math.max(1, rawDiffDays);
+            const totalDays = Math.max(1, rawDiffDays + 1);
 
             const STAY_CATEGORIES = ['homestay', 'hotel', 'camping'];
             const ACTIVITY_CATEGORIES = ['trekking', 'rafting', 'bungeeJumping'];
-            const RENTAL_CATEGORIES = ['vehicleRental', 'chardhamTour'];
+            const RENTAL_CATEGORIES = ['vehicleRental', 'customTrip'];
+            const PACKAGE_UNIT_CATEGORIES = ['homestay', 'chardhamTour'];
 
-            if (STAY_CATEGORIES.includes(category)) {
-                const maxCapacityPerUnit = parseInt(pricingRules.maxAdults, 10) > 0 ? parseInt(pricingRules.maxAdults, 10) : 2;
-                const unitsByCapacity = Math.ceil(adultsCount / maxCapacityPerUnit);
-                requiredUnits = Math.max(requestedUnits, unitsByCapacity);
-                const maxFreeChildren = (parseInt(pricingRules.maxChildren, 10) || 0) * requiredUnits;
-                const childRate = Number(pricingRules.childPrice) || 0;
-                const chargeableChildren = childrenCount > maxFreeChildren ? childrenCount - maxFreeChildren : 0;
-                calculatedSubTotal = (itemBaseprice * totalNights * requiredUnits) + (childRate * chargeableChildren * totalNights);
-            } else if (ACTIVITY_CATEGORIES.includes(category)) {
-                const maxFreeChildren = parseInt(pricingRules.maxChildren, 10) || 0;
-                const childRate = Number(pricingRules.childPrice) || 0;
-                const chargeableChildren = childrenCount > maxFreeChildren ? childrenCount - maxFreeChildren : 0;
-                calculatedSubTotal = (itemBaseprice * adultsCount) + (childRate * chargeableChildren);
+            if (STAY_CATEGORIES.includes(category) && checkOutDate <= checkInDate) throw AppError.badRequest("Check-out date must be after check-in date.");
+
+            const childRate = Number(pricingRules.childPrice) || 0;
+            const maxChildrenPerUnit = parseInt(pricingRules.maxChildren, 10) || 0;
+            const configuredMaxAdults = parseInt(pricingRules.maxAdults, 10) || 0;
+            const duration = STAY_CATEGORIES.includes(category) ? totalNights : totalDays;
+
+            let requiredUnits;
+            let calculatedSubTotal;
+
+            if (ACTIVITY_CATEGORIES.includes(category)) {
+                const chargeableChildren = Math.max(0, childrenCount - maxChildrenPerUnit);
+                calculatedSubTotal = ((itemBaseprice * adultsCount) + (childRate * chargeableChildren)) * totalDays;
                 requiredUnits = adultsCount + childrenCount;
+            } else if (PACKAGE_UNIT_CATEGORIES.includes(category)) {
+                requiredUnits = 1;
+                const extraAdults = configuredMaxAdults > 0 ? Math.max(0, adultsCount - configuredMaxAdults) : 0;
+                const extraAdultRate = Number(pricingRules.extraBedPrice) > 0
+                    ? Number(pricingRules.extraBedPrice)
+                    : (configuredMaxAdults > 0 ? itemBaseprice / configuredMaxAdults : 0);
+                const chargeableChildren = Math.max(0, childrenCount - maxChildrenPerUnit);
+                calculatedSubTotal = (itemBaseprice + (extraAdultRate * extraAdults) + (childRate * chargeableChildren)) * duration;
             } else {
-                const isRentalOrTour = RENTAL_CATEGORIES.includes(category);
-                const durationMultiplier = isRentalOrTour ? totalNights : 1;
-                calculatedSubTotal = itemBaseprice * requiredUnits * durationMultiplier;
+                if (STAY_CATEGORIES.includes(category) || RENTAL_CATEGORIES.includes(category)) {
+                    const maxCapacityPerUnit = configuredMaxAdults > 0 ? configuredMaxAdults : 2;
+                    requiredUnits = Math.max(requestedUnits, Math.ceil(adultsCount / maxCapacityPerUnit));
+                } else {
+                    requiredUnits = configuredMaxAdults > 0
+                        ? Math.max(requestedUnits, Math.ceil(adultsCount / configuredMaxAdults))
+                        : requestedUnits;
+                }
+
+                const chargeableChildren = Math.max(0, childrenCount - (maxChildrenPerUnit * requiredUnits));
+                calculatedSubTotal = ((itemBaseprice * requiredUnits) + (childRate * chargeableChildren)) * duration;
             }
 
             calculatedSubTotal = toCent(calculatedSubTotal);

@@ -2,9 +2,10 @@ import mongoose from 'mongoose';
 import { DEFAULTS } from '../Constants/index.js';
 
 const CategoryDocumentSchema = new mongoose.Schema({
+    category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', required: DEFAULTS.TRUE, index: DEFAULTS.TRUE },
     name: { type: String, required: DEFAULTS.TRUE, trim: DEFAULTS.TRUE },
     slug: { type: String, lowercase: DEFAULTS.TRUE, trim: DEFAULTS.TRUE },
-    category_slug: { type: String, required: DEFAULTS.TRUE, ref: 'Category' },
+    scope: { type: String, enum: ['CATEGORY', 'ITEM'], default: 'ITEM', required: DEFAULTS.TRUE },
     isMandatory: { type: Boolean, default: DEFAULTS.FALSE },
     isActive: { type: Boolean, default: DEFAULTS.TRUE }
 }, {

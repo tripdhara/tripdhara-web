@@ -15,6 +15,7 @@ import { RESPONSE_MESSAGES, BOOKING_STATUS, PAYMENT_STATUS } from "@/core/Consta
 const generateBookingCode = () => `TD-${new Date().toISOString().split('T')[0].replace(/-/g, '')}-${randomBytes(4).toString('hex').toUpperCase()}`;
 
 export const initiateBooking = async ({ userId, body, itemId }) => {
+    console.log('body', body);
     if (!itemId || !mongoose.Types.ObjectId.isValid(itemId)) throw AppError.notFound(RESPONSE_MESSAGES.PACKAGE.NOT_FOUND);
     const targetItemId = new mongoose.Types.ObjectId(itemId);
     const session = await mongoose.startSession() || null;

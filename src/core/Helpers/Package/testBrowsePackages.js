@@ -368,68 +368,89 @@ export async function getTestBrowsePackages(options = {}) {
 
 /**
  * Pure MongoDB Aggregation Pipeline to fetch a single package item subdocument.
- * Single database trip: Extracts subdocument, attaches category metadata,
- * populates vendor, and computes live reviews & ratings.
+ * Single database trip: Extracts active & non-deleted subdocument, attaches category metadata,
+ * enforces vendor KYC/operational status, closures, and non-expired category document compliance,
+ * populates vendor, computes live reviews & ratings, and enriches pricing with processing_fee.
  *
  * @param {string|mongoose.Types.ObjectId} itemId - Package item subdocument _id
+ * @param {string|mongoose.Types.ObjectId|null} [userId=null] - Optional logged-in traveller ObjectId for wishlist state
  * @returns {Promise<Object|null>} Populated item object or null
  */
 export async function getPackageItemById(itemId, userId = null) {
     if (!itemId || !mongoose.Types.ObjectId.isValid(itemId)) return null;
     const targetId = new mongoose.Types.ObjectId(itemId);
 
-
     const [categories, config] = await Promise.all([
         getCategoriesBy({ isActive: true }),
         getAppConfig()
     ]);
 
-    const processing_fee = config.tax.service_tax;
+    if (!Array.isArray(categories) || categories.length === 0) return null;
+
+    const processing_fee = config?.tax?.service_tax ?? 2.5;
+    const now = new Date();
 
     const hasUserId = Boolean(userId && mongoose.Types.ObjectId.isValid(userId));
     const userObjectId = hasUserId ? new mongoose.Types.ObjectId(userId) : null;
 
+    const categoryKeys = categories.map(cat => ({ cat, key: schemaKey(cat.name) })).filter(({ key }) => Boolean(key));
+    if (categoryKeys.length === 0) return null;
+
     const pipeline = [
-        { $match: { $or: categories.map(cat => ({ [`${schemaKey(cat.name)}._id`]: targetId })) } },
+        {
+            $match: {
+                $and: [
+                    { $or: [{ deletedAt: null }, { deletedAt: { $exists: false } }] },
+                    { $or: categoryKeys.map(({ key }) => ({ [`${key}._id`]: targetId })) }
+                ]
+            }
+        },
+        { $limit: 1 },
         {
             $project: {
                 vendor: 1,
                 item: {
-                    $concatArrays: categories.map(cat => {
-                        const key = schemaKey(cat.name);
-                        return {
-                            $map: {
-                                input: {
-                                    $filter: {
-                                        input: { $ifNull: [`$${key}`, []] },
-                                        as: "sub",
-                                        cond: { $eq: ["$$sub._id", targetId] }
+                    $concatArrays: categoryKeys.map(({ cat, key }) => ({
+                        $map: {
+                            input: {
+                                $filter: {
+                                    input: { $ifNull: [`$${key}`, []] },
+                                    as: "sub",
+                                    cond: {
+                                        $and: [
+                                            { $eq: ["$$sub._id", targetId] },
+                                            { $eq: ["$$sub.isActive", true] },
+                                            { $eq: [{ $ifNull: ["$$sub.deletedAt", null] }, null] }
+                                        ]
                                     }
-                                },
-                                as: "item",
-                                in: {
-                                    $mergeObjects: [
-                                        "$$item",
-                                        {
-                                            category_id: { $toString: cat._id },
-                                            category_slug: cat.slug,
-                                            category_name: cat.name,
-                                        }
-                                    ]
                                 }
+                            },
+                            as: "item",
+                            in: {
+                                $mergeObjects: [
+                                    "$$item",
+                                    {
+                                        category_id: { $toString: cat._id },
+                                        category_slug: cat.slug,
+                                        category_name: cat.name,
+                                    }
+                                ]
                             }
-                        };
-                    })
+                        }
+                    }))
                 }
             }
         },
         { $unwind: "$item" },
+        { $limit: 1 },
         {
             $lookup: {
                 from: 'vendors',
                 localField: 'vendor',
                 foreignField: '_id',
                 pipeline: [
+                    { $match: MasterService.getVendorActiveMatchCriteria() },
+                    { $limit: 1 },
                     {
                         $project: {
                             _id: 0,
@@ -443,11 +464,77 @@ export async function getPackageItemById(itemId, userId = null) {
                             profileImage: 1,
                             address: "$address.addressLine1",
                             location: { $ifNull: ["$address.location.coordinates", []] },
-
                         }
                     }
                 ],
                 as: 'business'
+            }
+        },
+        { $match: { "business.0": { $exists: true } } },
+        {
+            $lookup: {
+                from: 'vendorclosures',
+                let: { vendorId: "$vendor" },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: { $eq: ["$vendor", "$$vendorId"] },
+                            isActive: true,
+                            startDate: { $lte: now },
+                            endDate: { $gte: now }
+                        }
+                    },
+                    { $limit: 1 },
+                    { $project: { _id: 1 } }
+                ],
+                as: 'activeClosures'
+            }
+        },
+        { $match: { activeClosures: { $size: 0 } } },
+        {
+            $lookup: {
+                from: 'vendordocuments',
+                let: { vendorId: "$vendor", catSlug: { $toLower: "$item.category_slug" } },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: {
+                                $and: [
+                                    { $eq: ["$vendor", "$$vendorId"] },
+                                    { $eq: [{ $toLower: "$category_slug" }, "$$catSlug"] }
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        $project: {
+                            _id: 0,
+                            isValid: {
+                                $and: [
+                                    { $eq: ["$status", VERIFICATION_STATUS.VERIFIED] },
+                                    { $gt: [{ $strLenCP: { $ifNull: ["$url", ""] } }, 0] },
+                                    {
+                                        $or: [
+                                            { $eq: [{ $ifNull: ["$expiry_date", null] }, null] },
+                                            { $gte: ["$expiry_date", now] }
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                ],
+                as: 'categoryDocs'
+            }
+        },
+        {
+            $match: {
+                $expr: {
+                    $and: [
+                        { $gt: [{ $size: "$categoryDocs" }, 0] },
+                        { $allElementsTrue: ["$categoryDocs.isValid"] }
+                    ]
+                }
             }
         },
         {
@@ -465,6 +552,7 @@ export async function getPackageItemById(itemId, userId = null) {
                             }
                         }
                     },
+                    { $sort: { createdAt: -1 } },
                     // Populate Reviewer User
                     {
                         $lookup: {
@@ -511,8 +599,9 @@ export async function getPackageItemById(itemId, userId = null) {
     const userIdExists = itemsWishlist(pipeline, userObjectId, "$item._id");
     pipeline.push({
         $project: {
-            id: "$item._id",
-            title: "$item.title",
+            _id: 0,
+            id: { $toString: "$item._id" },
+            title: { $ifNull: ["$item.title", "$item.name"] },
             description: "$item.description",
             isActive: "$item.isActive",
             availability: "$item.availability",
@@ -523,7 +612,12 @@ export async function getPackageItemById(itemId, userId = null) {
                 ]
             },
             address: "$item.location.address",
-            location: "$item.location.coordinates.coordinates",
+            location: {
+                $ifNull: [
+                    "$item.location.coordinates.coordinates",
+                    "$item.location.coordinates"
+                ]
+            },
             amenities: "$item.amenities",
             mealsIncluded: "$item.mealsIncluded",
             mealType: "$item.mealType",
@@ -549,7 +643,7 @@ export async function getPackageItemById(itemId, userId = null) {
             reviews: "$reviews",
             wishlist: userIdExists ? { $gt: [{ $size: { $ifNull: ["$userWishlist", []] } }, 0] } : { $literal: false }
         }
-    })
+    });
 
     const results = await Package.aggregate(pipeline);
     return results[0] || null;

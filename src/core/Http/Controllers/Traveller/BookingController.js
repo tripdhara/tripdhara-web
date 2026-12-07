@@ -41,7 +41,7 @@ class BookingController extends Controller {
             // const userId = req.user.id;
             const body = req.payload;
             // const itemId = params.id;
-            const booking = await initiateBooking({ userId, body, id });
+            const booking = await initiateBooking({ userId, body, itemId });
             return this.success(HTTP_STATUS.CREATED, RESPONSE_MESSAGES.BOOKING.CREATED, booking);
         } catch (error) {
             getLogger(req?.requestId).error({ err: error }, 'Error in initiateBooking');

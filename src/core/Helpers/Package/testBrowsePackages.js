@@ -36,6 +36,7 @@ import { normalizeCoordinates, calculateDistanceKm } from '@/core/Services/Share
 import { packageItemResponse } from './packageResponse.js';
 import { paginateItems, buildEmptyResult, sortItems, schemaKey, itemsReviews, itemsWishlist, itemsProject } from './shared.js';
 import { escapeRegex } from '@/core/Helpers/security.js';
+import { getAppConfig } from '@/core/Lib/appConfig.js';
 
 // =============================================================================
 // CACHING ARCHITECTURE
@@ -377,8 +378,13 @@ export async function getPackageItemById(itemId, userId = null) {
     if (!itemId || !mongoose.Types.ObjectId.isValid(itemId)) return null;
     const targetId = new mongoose.Types.ObjectId(itemId);
 
-    const categories = await getCategoriesBy({ isActive: true });
-    if (!categories || categories.length === 0) return null;
+
+    const [categories, config] = await Promise.all([
+        getCategoriesBy({ isActive: true }),
+        getAppConfig()
+    ]);
+
+    const processing_fee = config.tax.service_tax;
 
     const hasUserId = Boolean(userId && mongoose.Types.ObjectId.isValid(userId));
     const userObjectId = hasUserId ? new mongoose.Types.ObjectId(userId) : null;
@@ -510,7 +516,12 @@ export async function getPackageItemById(itemId, userId = null) {
             description: "$item.description",
             isActive: "$item.isActive",
             availability: "$item.availability",
-            pricing: "$item.pricing",
+            pricing: {
+                $mergeObjects: [
+                    { $ifNull: ["$item.pricing", {}] },
+                    { processing_fee }
+                ]
+            },
             address: "$item.location.address",
             location: "$item.location.coordinates.coordinates",
             amenities: "$item.amenities",

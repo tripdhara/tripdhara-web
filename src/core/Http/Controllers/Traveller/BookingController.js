@@ -35,10 +35,13 @@ class BookingController extends Controller {
     // POST /traveller/bookings
     async initiateBooking(req, { params }) {
         try {
-            const userId = req.user.id;
+            const userId = this.ensureAuth(req);
+            const { id: itemId, objectId } = this.ensureObjectId(params?.id, RESPONSE_MESSAGES.VALIDATION.INVALID_ITEM_ID);
+
+            // const userId = req.user.id;
             const body = req.payload;
-            const itemId = params.id;
-            const booking = await initiateBooking({ userId, body, itemId });
+            // const itemId = params.id;
+            const booking = await initiateBooking({ userId, body, id });
             return this.success(HTTP_STATUS.CREATED, RESPONSE_MESSAGES.BOOKING.CREATED, booking);
         } catch (error) {
             getLogger(req?.requestId).error({ err: error }, 'Error in initiateBooking');
